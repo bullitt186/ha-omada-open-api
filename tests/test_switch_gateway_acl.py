@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 import pytest
 
+from custom_components.omada_open_api import _async_create_acl_coordinators
 from custom_components.omada_open_api.api import OmadaApiError
 from custom_components.omada_open_api.const import (
     CONF_ACL_SCAN_INTERVAL,
@@ -88,6 +89,58 @@ async def test_switch_identity_and_state(
     assert on_switch.device_info == {"identifiers": {(DOMAIN, f"site_{TEST_SITE_ID}")}}
     assert on_switch.is_on is True
     assert off_switch.is_on is False
+
+
+async def test_switch_preserves_entry_identity_when_site_id_changes(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """The Fusion fallback changes API routing, not entity identity."""
+    coordinator = OmadaAclCoordinator(
+        hass,
+        mock_api_client,
+        "replacement-site",
+        TEST_SITE_NAME,
+        entry_site_id=TEST_SITE_ID,
+    )
+    coordinator.data = {"acl-1": RULE_ON}
+    coordinator.async_request_refresh = AsyncMock()  # type: ignore[method-assign]
+    mock_api_client.set_gateway_acl_status = AsyncMock()
+    switch = OmadaAclSwitch(coordinator, "acl-1")
+
+    await switch.async_turn_on()
+
+    assert switch.unique_id == f"{DOMAIN}_{TEST_SITE_ID}_acl_acl-1"
+    assert switch.device_info == {"identifiers": {(DOMAIN, f"site_{TEST_SITE_ID}")}}
+    mock_api_client.set_gateway_acl_status.assert_awaited_once_with(
+        "replacement-site", "acl-1", enabled=True
+    )
+
+
+async def test_setup_helper_separates_current_and_entry_site_ids(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """The setup helper wires both site ID roles through to the coordinator."""
+    entry = _build_entry(
+        hass, {CONF_ENABLE_GATEWAY_ACL_SWITCHES: True}, "test_acl_fusion_fallback"
+    )
+    site_coordinator = MagicMock()
+    site_coordinator.site_id = "replacement-site"
+    site_coordinator.entry_site_id = TEST_SITE_ID
+    site_coordinator.site_name = TEST_SITE_NAME
+    mock_api_client.get_gateway_acls = AsyncMock(return_value=[])
+
+    coordinators = await _async_create_acl_coordinators(
+        hass,
+        entry,
+        mock_api_client,
+        {TEST_SITE_ID: site_coordinator},
+        True,
+    )
+
+    coordinator = coordinators[TEST_SITE_ID]
+    assert coordinator.site_id == "replacement-site"
+    assert coordinator.entry_site_id == TEST_SITE_ID
+    mock_api_client.get_gateway_acls.assert_awaited_once_with("replacement-site")
 
 
 async def test_switch_unavailable_when_rule_removed(
