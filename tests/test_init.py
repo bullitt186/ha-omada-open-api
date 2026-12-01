@@ -34,6 +34,7 @@ from custom_components.omada_open_api.api import OmadaApiAuthError, OmadaApiErro
 from custom_components.omada_open_api.const import (
     AUTH_MODE_WEB_SESSION,
     CONF_ACCESS_TOKEN,
+    CONF_ACL_SCAN_INTERVAL,
     CONF_API_URL,
     CONF_APP_SCAN_INTERVAL,
     CONF_AUTH_MODE,
@@ -1173,6 +1174,7 @@ async def test_migrate_data_to_options_clamps_legacy_scan_intervals(
         options={
             CONF_DEVICE_SCAN_INTERVAL: 10,
             CONF_CLIENT_SCAN_INTERVAL: 20,
+            CONF_ACL_SCAN_INTERVAL: 15,
         },
     )
 
@@ -1180,6 +1182,7 @@ async def test_migrate_data_to_options_clamps_legacy_scan_intervals(
 
     assert entry.options[CONF_DEVICE_SCAN_INTERVAL] == 30
     assert entry.options[CONF_CLIENT_SCAN_INTERVAL] == 30
+    assert entry.options[CONF_ACL_SCAN_INTERVAL] == 30
 
 
 # ---------------------------------------------------------------------------

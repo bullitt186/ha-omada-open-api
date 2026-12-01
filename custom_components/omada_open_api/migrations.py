@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import (
+    CONF_ACL_SCAN_INTERVAL,
     CONF_APP_SCAN_INTERVAL,
     CONF_CLIENT_SCAN_INTERVAL,
     CONF_DEVICE_SCAN_INTERVAL,
@@ -37,6 +38,7 @@ _SCAN_INTERVAL_KEYS = {
     CONF_DEVICE_SCAN_INTERVAL,
     CONF_CLIENT_SCAN_INTERVAL,
     CONF_APP_SCAN_INTERVAL,
+    CONF_ACL_SCAN_INTERVAL,
 }
 
 

@@ -32,6 +32,7 @@ from .clients import normalize_client_mac
 from .const import (
     AUTH_MODE_WEB_SESSION,
     CONF_ACCESS_TOKEN,
+    CONF_ACL_SCAN_INTERVAL,
     CONF_API_URL,
     CONF_APP_SCAN_INTERVAL,
     CONF_AUTH_MODE,
@@ -43,6 +44,7 @@ from .const import (
     CONF_DEVICE_SCAN_INTERVAL,
     CONF_DISCONNECT_TIMEOUT,
     CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS,
+    CONF_ENABLE_GATEWAY_ACL_SWITCHES,
     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
     CONF_ENABLE_VPN_SENSORS,
     CONF_ENABLE_WAN_SPEED_TEST,
@@ -56,6 +58,7 @@ from .const import (
     CONF_TOKEN_EXPIRES,
     CONF_TOKEN_EXPIRES_AT,
     CONF_USERNAME,
+    DEFAULT_ACL_SCAN_INTERVAL,
     DEFAULT_APP_SCAN_INTERVAL,
     DEFAULT_CLIENT_SCAN_INTERVAL,
     DEFAULT_DEVICE_SCAN_INTERVAL,
@@ -67,6 +70,7 @@ from .const import (
     resolve_verify_ssl,
 )
 from .coordinator import (
+    OmadaAclCoordinator,
     OmadaAppTrafficCoordinator,
     OmadaClientCoordinator,
     OmadaDeviceStatsCoordinator,
@@ -654,6 +658,40 @@ async def _async_check_write_access(
     return has_write_access
 
 
+async def _async_create_acl_coordinators(
+    hass: HomeAssistant,
+    entry: OmadaConfigEntry,
+    api_client: OmadaApiClient,
+    coordinators: dict[str, OmadaSiteCoordinator],
+    has_write_access: bool,
+) -> dict[str, OmadaAclCoordinator]:
+    """Create ACL coordinators only for the opt-in feature with write access.
+
+    A failing ACL endpoint never blocks setup, so use a non-fatal first refresh.
+    API requests use the current site ID while entity identities use the selected
+    entry site ID, which remains stable through the Fusion single-site fallback.
+    """
+    acl_coordinators: dict[str, OmadaAclCoordinator] = {}
+    if not has_write_access or not entry.options.get(
+        CONF_ENABLE_GATEWAY_ACL_SWITCHES, False
+    ):
+        return acl_coordinators
+
+    acl_interval = entry.options.get(CONF_ACL_SCAN_INTERVAL, DEFAULT_ACL_SCAN_INTERVAL)
+    for site_coordinator in coordinators.values():
+        acl_coordinator = OmadaAclCoordinator(
+            hass=hass,
+            api_client=api_client,
+            site_id=site_coordinator.site_id,
+            entry_site_id=site_coordinator.entry_site_id,
+            site_name=site_coordinator.site_name,
+            scan_interval=acl_interval,
+        )
+        await acl_coordinator.async_refresh()
+        acl_coordinators[site_coordinator.entry_site_id] = acl_coordinator
+    return acl_coordinators
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> bool:
     """Set up Omada Open API from a config entry.
 
@@ -706,6 +744,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> boo
     )
     has_write_access = await _async_check_write_access(hass, api_client, coordinators)
 
+    acl_coordinators = await _async_create_acl_coordinators(
+        hass, entry, api_client, coordinators, has_write_access
+    )
+
     entry.runtime_data = OmadaRuntimeData(
         api_client=api_client,
         coordinators=coordinators,
@@ -718,6 +760,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> boo
         prev_options=dict(entry.options),
         threat_heatmap_coordinators=threat_heatmap_coordinators,
         wan_speed_test_coordinators=wan_speed_test_coordinators,
+        acl_coordinators=acl_coordinators,
     )
 
     # Set up platforms
