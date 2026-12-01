@@ -27,17 +27,31 @@ from custom_components.omada_open_api import (
     switch,
     update,
 )
+from custom_components.omada_open_api.binary_sensor import (
+    OmadaVpnBinarySensor,
+    OmadaVpnPeerBinarySensor,
+    OmadaWanSpeedTestRunningBinarySensor,
+    OmadaWlanOptimizationBinarySensor,
+)
+from custom_components.omada_open_api.const import (
+    CONF_ENABLE_THREAT_HEATMAP_SENSORS,
+    CONF_ENABLE_VPN_SENSORS,
+)
 from custom_components.omada_open_api.coordinator import (
     OmadaAppTrafficCoordinator,
     OmadaClientCoordinator,
     OmadaDeviceStatsCoordinator,
     OmadaSiteCoordinator,
+    OmadaThreatHeatmapCoordinator,
+    OmadaWanSpeedTestCoordinator,
 )
+from custom_components.omada_open_api.sensor import OmadaThreatHeatmapSensor
 
 SITE_ID = "site_1"
 MAC_A = "AA-BB-CC-DD-EE-01"
 MAC_B = "AA-BB-CC-DD-EE-02"
 MAC_C = "AA-BB-CC-DD-EE-03"
+GATEWAY_MAC = "AA-BB-CC-DD-EE-FF"
 
 SetupFn = Callable[[HomeAssistant, Any, Any], Awaitable[None]]
 
@@ -280,3 +294,138 @@ async def test_sensor_device_traffic_listener_lifecycle(hass: HomeAssistant) -> 
         unload_callbacks,
         add_device_stats,
     )
+
+
+def _add_wan_port(coordinator: OmadaSiteCoordinator) -> Callable[[str], None]:
+    def add(mac: str) -> None:
+        coordinator.data.setdefault("wan_status", {})[mac] = [
+            {"name": "WAN1", "status": 1, "internetState": 1}
+        ]
+
+    return add
+
+
+def _add_vpn_peer(coordinator: OmadaSiteCoordinator) -> Callable[[str], None]:
+    coordinator.data["devices"][GATEWAY_MAC] = {"mac": GATEWAY_MAC, "type": "gateway"}
+    tunnel: dict[str, Any] = {"vpnId": "tunnel_1", "name": "Office", "peers": []}
+    coordinator.data["vpn_status"] = {"s2s": [tunnel]}
+
+    def add(mac: str) -> None:
+        tunnel["peers"].append({"id": mac, "name": mac, "status": 1})
+
+    return add
+
+
+async def test_binary_sensor_wan_port_listener_lifecycle(hass: HomeAssistant) -> None:
+    """New gateway WAN ports get binary sensors until the entry unloads."""
+    coordinator = _site_coordinator(hass)
+    entry, unload_callbacks = _entry(site=coordinator)
+
+    await _assert_listener_lifecycle(
+        hass,
+        binary_sensor.async_setup_entry,
+        coordinator,
+        entry,
+        unload_callbacks,
+        _add_wan_port(coordinator),
+    )
+
+
+async def test_binary_sensor_vpn_peer_listener_lifecycle(hass: HomeAssistant) -> None:
+    """New VPN peers get binary sensors until the entry unloads."""
+    coordinator = _site_coordinator(hass)
+    entry, unload_callbacks = _entry(site=coordinator)
+
+    await _assert_listener_lifecycle(
+        hass,
+        binary_sensor.async_setup_entry,
+        coordinator,
+        entry,
+        unload_callbacks,
+        _add_vpn_peer(coordinator),
+    )
+
+
+async def test_binary_sensor_vpn_option_off_creates_no_vpn_entities(
+    hass: HomeAssistant,
+) -> None:
+    """With VPN monitoring disabled, no tunnel or peer sensor is created."""
+    coordinator = _site_coordinator(hass)
+    _add_vpn_peer(coordinator)(MAC_A)
+    entry, _ = _entry(site=coordinator)
+    entry.options = {CONF_ENABLE_VPN_SENSORS: False}
+    added: list[Any] = []
+
+    await binary_sensor.async_setup_entry(hass, entry, added.extend)
+
+    vpn_types = (OmadaVpnBinarySensor, OmadaVpnPeerBinarySensor)
+    assert not [entity for entity in added if isinstance(entity, vpn_types)]
+
+
+async def test_binary_sensor_site_wlan_optimization_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Each site gets one WLAN optimization sensor bound to its coordinator."""
+    coordinator = _site_coordinator(hass)
+    entry, _ = _entry(site=coordinator)
+    added: list[Any] = []
+
+    await binary_sensor.async_setup_entry(hass, entry, added.extend)
+
+    sensors = [
+        entity
+        for entity in added
+        if isinstance(entity, OmadaWlanOptimizationBinarySensor)
+    ]
+    assert len(sensors) == 1
+    assert sensors[0].coordinator is coordinator
+    assert SITE_ID in str(sensors[0].unique_id)
+
+
+async def test_binary_sensor_wan_speed_test_running_sensor_per_port(
+    hass: HomeAssistant,
+) -> None:
+    """Each WAN port of a speed-test coordinator gets a running sensor."""
+    speed_test = OmadaWanSpeedTestCoordinator(
+        hass=hass, api_client=MagicMock(), site_id=SITE_ID, gateway_mac=GATEWAY_MAC
+    )
+    speed_test.data = {"ports": [{"port": 1, "portName": "WAN1"}]}
+    entry, _ = _entry()
+    entry.runtime_data.wan_speed_test_coordinators = {
+        (SITE_ID, GATEWAY_MAC): speed_test
+    }
+    added: list[Any] = []
+
+    await binary_sensor.async_setup_entry(hass, entry, added.extend)
+
+    running = [
+        entity
+        for entity in added
+        if isinstance(entity, OmadaWanSpeedTestRunningBinarySensor)
+    ]
+    assert [entity.unique_id for entity in running] == [
+        f"{GATEWAY_MAC}_1_wan_speed_test_running"
+    ]
+
+
+@pytest.mark.parametrize(("enabled", "expected_count"), [(True, 1), (False, 0)])
+async def test_sensor_threat_heatmap_follows_option(
+    hass: HomeAssistant, enabled: bool, expected_count: int
+) -> None:
+    """Threat heatmap sensors exist only while their option is enabled."""
+    heatmap = OmadaThreatHeatmapCoordinator(
+        hass=hass,
+        api_client=MagicMock(),
+        site_id=SITE_ID,
+        site_name="Home",
+        window="hourly",
+    )
+    entry, _ = _entry()
+    entry.options = {CONF_ENABLE_THREAT_HEATMAP_SENSORS: enabled}
+    entry.runtime_data.threat_heatmap_coordinators = [heatmap]
+    added: list[Any] = []
+
+    await sensor.async_setup_entry(hass, entry, added.extend)
+
+    heatmaps = [e for e in added if isinstance(e, OmadaThreatHeatmapSensor)]
+    assert len(heatmaps) == expected_count
