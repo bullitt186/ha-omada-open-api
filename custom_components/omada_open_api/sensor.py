@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import datetime as dt
+from functools import partial
 import logging
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -23,7 +24,6 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import callback
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 
@@ -31,7 +31,9 @@ from .const import (
     CONF_ENABLE_CLIENT_BANDWIDTH_SENSORS,
     CONF_ENABLE_CLIENT_SIGNAL_SENSORS,
     CONF_ENABLE_DEVICE_BANDWIDTH_SENSORS,
+    CONF_ENABLE_DEVICE_CLIENT_COUNT_SENSORS,
     CONF_ENABLE_DEVICE_DIAGNOSTIC_SENSORS,
+    CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS,
     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
     CONF_ENABLE_VPN_SENSORS,
     DOMAIN,
@@ -47,13 +49,22 @@ from .coordinator import (
 )
 from .devices import (
     build_client_device_info,
-    build_infra_device_info,
     format_detail_status,
     format_link_speed,
     get_device_sort_key,
     resolve_via_device_id,
 )
-from .entity import OmadaEntity
+from .entity import OmadaEntity, build_linked_infra_device_info
+from .gateway_entity import (
+    OmadaVpnPeerEntity,
+    OmadaVpnTunnelEntity,
+    OmadaWanPortEntity,
+    new_vpn_peer_entities,
+    new_vpn_tunnel_entities,
+    new_wan_port_entities,
+)
+from .migrations import migrate_5g_entity_ids
+from .registry_cleanup import purge_absent_band_entities
 
 PARALLEL_UPDATES = 0
 
@@ -75,6 +86,17 @@ _DEVICE_DIAGNOSTIC_SENSOR_KEYS: frozenset[str] = frozenset(
         "uplink_port",
         "link_speed",
         "device_type",
+    }
+)
+
+# Device sensor keys that belong to the "client count" toggle category. The
+# per-band AP client counts (AP_BAND_CLIENT_SENSORS) belong to it as well.
+_DEVICE_CLIENT_COUNT_SENSOR_KEYS: frozenset[str] = frozenset(
+    {
+        "client_num",
+        "wired_clients",
+        "wireless_clients",
+        "guest_clients",
     }
 )
 
@@ -110,7 +132,7 @@ DEVICE_TYPE_LABELS: dict[str, str] = {
 }
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -391,14 +413,6 @@ DEVICE_SENSORS: tuple[OmadaSensorEntityDescription, ...] = (
         available_fn=lambda d: d.get("tx_rate_mbps") is not None,
     ),
 )
-
-# Radio ID to band mapping for filtering clients by radio.
-_RADIO_BAND_MAP: dict[str, int] = {
-    "clients_2g": 0,
-    "clients_5g": 1,
-    "clients_5g2": 2,
-    "clients_6g": 3,
-}
 
 
 def _band_clients_attrs(
@@ -1110,35 +1124,20 @@ def _build_wan_sensors(
     wan_status: dict[str, list[dict[str, Any]]],
     known_wan_port_keys: set[str],
 ) -> list[SensorEntity]:
-    """Create WAN port sensor entities for all new ports.
+    """Create WAN port sensor entities for all new ports."""
+    return new_wan_port_entities(
+        wan_status,
+        known_wan_port_keys,
+        WAN_PORT_SENSORS,
+        partial(OmadaWanSensor, coordinator),
+    )
 
-    Args:
-        coordinator: Site coordinator providing WAN data
-        wan_status: WAN status dict keyed by gateway MAC
-        known_wan_port_keys: Set of already-known WAN port keys (mutated)
 
-    Returns:
-        List of new WAN sensor entities
-
-    """
-    entities: list[SensorEntity] = []
-    for gw_mac, ports in wan_status.items():
-        for port_idx, port_data in enumerate(ports):
-            port_name = port_data.get("name", f"WAN{port_idx + 1}")
-            wan_key = f"{gw_mac}_wan_{port_idx}"
-            if wan_key not in known_wan_port_keys:
-                known_wan_port_keys.add(wan_key)
-                entities.extend(
-                    OmadaWanSensor(
-                        coordinator=coordinator,
-                        description=desc,
-                        gateway_mac=gw_mac,
-                        port_index=port_idx,
-                        port_name=port_name,
-                    )
-                    for desc in WAN_PORT_SENSORS
-                )
-    return entities
+def _vpn_sensor_descriptions(
+    vpn_type: str,
+) -> tuple[OmadaSensorEntityDescription, ...]:
+    """Return the tunnel sensor descriptions of a VPN type."""
+    return VPN_CLIENT_SENSORS if vpn_type == "client" else VPN_SENSORS
 
 
 def _build_vpn_sensors(
@@ -1147,45 +1146,14 @@ def _build_vpn_sensors(
     vpn_status: dict[str, list[dict[str, Any]]],
     known_vpn_keys: set[str],
 ) -> list[SensorEntity]:
-    """Create VPN tunnel sensor entities for all new tunnels.
-
-    Args:
-        coordinator: Site coordinator providing VPN data
-        devices: Devices dict from coordinator data
-        vpn_status: VPN status dict with "s2s", "server", "client" keys
-        known_vpn_keys: Set of already-known VPN entity keys (mutated)
-
-    Returns:
-        List of new VPN sensor entities
-
-    """
-    entities: list[SensorEntity] = []
-    gateway_macs = [
-        mac for mac, dev in devices.items() if dev.get("type", "").lower() == "gateway"
-    ]
-    for gw_mac in gateway_macs:
-        for vpn_type in ("s2s", "server", "client"):
-            for tunnel in vpn_status.get(vpn_type, []):
-                # Anchor on vpnId (stable config ID) instead of stats row id
-                tunnel_id = tunnel.get("vpnId", tunnel.get("id", ""))
-                descriptions = (
-                    VPN_CLIENT_SENSORS if vpn_type == "client" else VPN_SENSORS
-                )
-                for desc in descriptions:
-                    ent_key = f"{gw_mac}_{vpn_type}_{tunnel_id}_{desc.key}"
-                    if ent_key not in known_vpn_keys:
-                        known_vpn_keys.add(ent_key)
-                        entities.append(
-                            OmadaVpnSensor(
-                                coordinator=coordinator,
-                                description=desc,
-                                gateway_mac=gw_mac,
-                                vpn_type=vpn_type,
-                                tunnel_id=tunnel_id,
-                                tunnel_name=tunnel.get("name", ""),
-                            )
-                        )
-    return entities
+    """Create VPN tunnel sensor entities for all new tunnels."""
+    return new_vpn_tunnel_entities(
+        devices,
+        vpn_status,
+        known_vpn_keys,
+        _vpn_sensor_descriptions,
+        partial(OmadaVpnSensor, coordinator),
+    )
 
 
 def _build_vpn_peer_sensors(
@@ -1194,70 +1162,14 @@ def _build_vpn_peer_sensors(
     vpn_status: dict[str, list[dict[str, Any]]],
     known_vpn_peer_keys: set[str],
 ) -> list[SensorEntity]:
-    """Create VPN per-peer sensor entities for all new tunnels/peers.
-
-    Args:
-        coordinator: Site coordinator providing VPN data
-        devices: Devices dict from coordinator data
-        vpn_status: VPN status dict with "s2s", "server", "client" keys
-        known_vpn_peer_keys: Set of already-known VPN peer entity keys (mutated)
-
-    Returns:
-        List of new VPN peer sensor entities
-
-    """
-    entities: list[SensorEntity] = []
-    gateway_macs = [
-        mac for mac, dev in devices.items() if dev.get("type", "").lower() == "gateway"
-    ]
-    for gw_mac in gateway_macs:
-        for vpn_type in ("s2s", "server", "client"):
-            for tunnel in vpn_status.get(vpn_type, []):
-                tunnel_id = tunnel.get("vpnId", tunnel.get("id", ""))
-                entities.extend(
-                    _build_peer_sensor_entities(
-                        coordinator,
-                        gw_mac,
-                        vpn_type,
-                        tunnel_id,
-                        tunnel,
-                        known_vpn_peer_keys,
-                    )
-                )
-    return entities
-
-
-def _build_peer_sensor_entities(
-    coordinator: OmadaSiteCoordinator,
-    gw_mac: str,
-    vpn_type: str,
-    tunnel_id: str,
-    tunnel: dict[str, Any],
-    known_keys: set[str],
-) -> list[SensorEntity]:
-    """Create per-peer sensor entities for a single tunnel."""
-    entities: list[SensorEntity] = []
-    for peer in tunnel.get("peers", []):
-        peer_id = str(peer.get("id", ""))
-        peer_name = peer.get("name", "")
-        for desc in VPN_PEER_SENSORS:
-            ent_key = f"{gw_mac}_vpn_peer_{vpn_type}_{tunnel_id}_{peer_id}_{desc.key}"
-            if ent_key in known_keys:
-                continue
-            known_keys.add(ent_key)
-            entities.append(
-                OmadaVpnPeerSensor(
-                    coordinator=coordinator,
-                    description=desc,
-                    gateway_mac=gw_mac,
-                    vpn_type=vpn_type,
-                    tunnel_id=tunnel_id,
-                    tunnel_name=tunnel.get("name", ""),
-                    peer_id=peer_id,
-                    peer_name=peer_name,
-                )
-            )
-    return entities
+    """Create VPN per-peer sensor entities for all new tunnels/peers."""
+    return new_vpn_peer_entities(
+        devices,
+        vpn_status,
+        known_vpn_peer_keys,
+        VPN_PEER_SENSORS,
+        partial(OmadaVpnPeerSensor, coordinator),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1497,96 +1409,61 @@ def _make_client_sensor(
     )
 
 
-def _purge_absent_band_entities(
-    hass: HomeAssistant,
-    entry: OmadaConfigEntry,
-    coordinators: dict[str, OmadaSiteCoordinator],
-) -> None:
-    """Remove entity registry entries for band sensors whose band is absent on hardware."""
-    reg = er.async_get(hass)
-    all_band_keys = {desc.key for desc in AP_BAND_CLIENT_SENSORS} | {
-        desc.key for desc in AP_BAND_RADIO_UTIL_SENSORS
-    }
-
-    present_keys: set[tuple[str, str]] = set()
-    for coord in coordinators.values():
-        devices = coord.data.get("devices", {}) if coord.data else {}
-        for mac, device_data in devices.items():
-            if device_data.get("type", "").lower() != "ap":
-                continue
-            for desc in AP_BAND_CLIENT_SENSORS:
-                data_key = desc.key.replace("clients_", "client_num_")
-                if data_key in device_data:
-                    present_keys.add((mac, desc.key))
-            for desc in AP_BAND_RADIO_UTIL_SENSORS:
-                if desc.key in device_data:
-                    present_keys.add((mac, desc.key))
-
-    for entity_entry in er.async_entries_for_config_entry(reg, entry.entry_id):
-        if entity_entry.platform != DOMAIN:
-            continue
-        parts = entity_entry.unique_id.split("_", 1)
-        if len(parts) != 2:
-            continue
-        mac, key = parts
-        if key in all_band_keys and (mac, key) not in present_keys:
-            reg.async_remove(entity_entry.entity_id)
+# Per-band AP sensor key -> device data key present when the AP has the band.
+_AP_BAND_DATA_KEYS: dict[str, str] = {
+    **{
+        desc.key: desc.key.replace("clients_", "client_num_")
+        for desc in AP_BAND_CLIENT_SENSORS
+    },
+    **{desc.key: desc.key for desc in AP_BAND_RADIO_UTIL_SENSORS},
+}
 
 
-_5G_BAND_KEYS: frozenset[str] = frozenset(
-    {
-        "clients_5g",
-        "radio_tx_util_5g",
-        "radio_rx_util_5g",
-        "radio_inter_util_5g",
-        "radio_busy_util_5g",
-    }
-)
-
-
-def _migrate_5g_entity_ids(
-    hass: HomeAssistant,
-    entry: OmadaConfigEntry,
-) -> None:
-    """Rename legacy _5_ghz_1 entity IDs to _5_ghz after translations dropped the -1."""
-    reg = er.async_get(hass)
-    for entity_entry in er.async_entries_for_config_entry(reg, entry.entry_id):
-        if entity_entry.platform != DOMAIN:
-            continue
-        parts = entity_entry.unique_id.split("_", 1)
-        if len(parts) != 2 or parts[1] not in _5G_BAND_KEYS:
-            continue
-        old_id = entity_entry.entity_id
-        if not old_id.endswith("_5_ghz_1"):
-            continue
-        new_id = old_id[:-2]  # strip trailing "_1"
-        if reg.async_get(new_id) is None:
-            reg.async_update_entity(old_id, new_entity_id=new_id)
+def _excluded_device_sensor_keys(options: Mapping[str, Any]) -> frozenset[str]:
+    """Return the device sensor keys whose toggle option is turned off."""
+    excluded: frozenset[str] = frozenset()
+    if not options.get(CONF_ENABLE_DEVICE_DIAGNOSTIC_SENSORS, True):
+        excluded |= _DEVICE_DIAGNOSTIC_SENSOR_KEYS
+    if not options.get(CONF_ENABLE_DEVICE_CLIENT_COUNT_SENSORS, True):
+        excluded |= _DEVICE_CLIENT_COUNT_SENSOR_KEYS
+        excluded |= {desc.key for desc in AP_BAND_CLIENT_SENSORS}
+    if not options.get(CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS, True):
+        excluded |= {desc.key for desc in AP_BAND_RADIO_UTIL_SENSORS}
+    return excluded
 
 
 def _check_ap_band_entities(
     coord: OmadaSiteCoordinator,
     devices: Any,
     known_keys: set[tuple[str, str]],
+    excluded_keys: frozenset[str] = frozenset(),
 ) -> list[SensorEntity]:
-    """Return new per-band entities for APs whose band data just appeared."""
+    """Return new per-band entities for APs whose band data just appeared.
+
+    Sensors whose key is in ``excluded_keys`` (turned off in the options)
+    are never created.
+    """
     new_entities: list[SensorEntity] = []
     for mac, device_data in devices.items():
         if device_data.get("type", "").lower() != "ap":
             continue
         for desc in AP_BAND_CLIENT_SENSORS:
+            if desc.key in excluded_keys:
+                continue
             data_key = desc.key.replace("clients_", "client_num_")
             if (mac, desc.key) not in known_keys and data_key in device_data:
                 known_keys.add((mac, desc.key))
                 new_entities.append(_make_device_sensor(coord, desc, mac))
         for desc in AP_BAND_RADIO_UTIL_SENSORS:
+            if desc.key in excluded_keys:
+                continue
             if (mac, desc.key) not in known_keys and desc.key in device_data:
                 known_keys.add((mac, desc.key))
                 new_entities.append(_make_device_sensor(coord, desc, mac))
     return new_entities
 
 
-async def async_setup_entry(  # pylint: disable=too-many-locals,too-many-statements
+async def async_setup_entry(
     hass: HomeAssistant,
     entry: OmadaConfigEntry,
     async_add_entities: AddEntitiesCallback,
@@ -1594,36 +1471,35 @@ async def async_setup_entry(  # pylint: disable=too-many-locals,too-many-stateme
     """Set up Omada sensors from a config entry."""
     rd = entry.runtime_data
     coordinators: dict[str, OmadaSiteCoordinator] = rd.coordinators
-    client_coordinators: list[OmadaClientCoordinator] = rd.client_coordinators
-    app_traffic_coordinators: list[OmadaAppTrafficCoordinator] = (
-        rd.app_traffic_coordinators
-    )
-
-    # Entity type toggles — all default True (preserve existing behavior)
-    opts = entry.options
-    _enable_device_bandwidth = opts.get(CONF_ENABLE_DEVICE_BANDWIDTH_SENSORS, True)
-    _enable_device_diagnostic = opts.get(CONF_ENABLE_DEVICE_DIAGNOSTIC_SENSORS, True)
-    _enable_client_bandwidth = opts.get(CONF_ENABLE_CLIENT_BANDWIDTH_SENSORS, True)
-    _enable_client_signal = opts.get(CONF_ENABLE_CLIENT_SIGNAL_SENSORS, True)
-    device_stats_coordinators: list[OmadaDeviceStatsCoordinator] = (
-        rd.device_stats_coordinators
-    )
-    _enable_threat_heatmap = opts.get(CONF_ENABLE_THREAT_HEATMAP_SENSORS, True)
-    _enable_vpn_sensors = opts.get(CONF_ENABLE_VPN_SENSORS, True)
 
     _setup_site_sensors(coordinators, async_add_entities)
     _setup_wan_speed_test_sensors(
         rd.wan_speed_test_coordinators, async_add_entities, entry
     )
-
-    if _enable_threat_heatmap:
+    if entry.options.get(CONF_ENABLE_THREAT_HEATMAP_SENSORS, True):
         _setup_threat_heatmap_sensors(
             rd.threat_heatmap_coordinators, async_add_entities
         )
-    _migrate_5g_entity_ids(hass, entry)
-    _purge_absent_band_entities(hass, entry, coordinators)
+    migrate_5g_entity_ids(hass, entry)
+    purge_absent_band_entities(hass, entry, coordinators, _AP_BAND_DATA_KEYS)
 
-    # --- Dynamic infrastructure device sensors ---
+    _setup_infra_device_sensors(entry, coordinators, async_add_entities)
+    _setup_client_sensors(entry, rd.client_coordinators, async_add_entities)
+    _setup_app_traffic_sensors(entry, rd.app_traffic_coordinators, async_add_entities)
+    _setup_device_traffic_sensors(
+        entry, rd.device_stats_coordinators, async_add_entities
+    )
+
+
+def _setup_infra_device_sensors(
+    entry: OmadaConfigEntry,
+    coordinators: dict[str, OmadaSiteCoordinator],
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Add device, PoE, WAN and VPN sensors as the site coordinators find them."""
+    excluded_device_keys = _excluded_device_sensor_keys(entry.options)
+    _enable_vpn_sensors = entry.options.get(CONF_ENABLE_VPN_SENSORS, True)
+
     known_device_macs: set[str] = set()
     known_ap_band_entity_keys: set[tuple[str, str]] = set()  # (mac, desc.key)
     known_poe_ports: set[str] = set()
@@ -1666,15 +1542,14 @@ async def async_setup_entry(  # pylint: disable=too-many-locals,too-many-stateme
                             or device_type in desc.applicable_types
                         )
                         and (desc.applicable_fn is None or desc.applicable_fn(device))
-                        and (
-                            _enable_device_diagnostic
-                            or desc.key not in _DEVICE_DIAGNOSTIC_SENSOR_KEYS
-                        )
+                        and desc.key not in excluded_device_keys
                     )
 
             # Per-band sensors — run for all APs on every coordinator update.
             new_entities.extend(
-                _check_ap_band_entities(coord, devices, known_ap_band_entity_keys)
+                _check_ap_band_entities(
+                    coord, devices, known_ap_band_entity_keys, excluded_device_keys
+                )
             )
 
             # PoE budget sensors for new switches.
@@ -1726,7 +1601,18 @@ async def async_setup_entry(  # pylint: disable=too-many-locals,too-many-stateme
         _async_check_new_devices()
         entry.async_on_unload(coordinator.async_add_listener(_async_check_new_devices))
 
-    # --- Dynamic client sensors ---
+
+def _setup_client_sensors(
+    entry: OmadaConfigEntry,
+    client_coordinators: list[OmadaClientCoordinator],
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Add client sensors as the client coordinators find selected clients."""
+    _enable_client_bandwidth = entry.options.get(
+        CONF_ENABLE_CLIENT_BANDWIDTH_SENSORS, True
+    )
+    _enable_client_signal = entry.options.get(CONF_ENABLE_CLIENT_SIGNAL_SENSORS, True)
+
     known_client_macs: set[str] = set()
 
     for client_coord in client_coordinators:
@@ -1760,7 +1646,13 @@ async def async_setup_entry(  # pylint: disable=too-many-locals,too-many-stateme
         _async_check_new_clients()
         entry.async_on_unload(client_coord.async_add_listener(_async_check_new_clients))
 
-    # --- Dynamic app traffic sensors ---
+
+def _setup_app_traffic_sensors(
+    entry: OmadaConfigEntry,
+    app_traffic_coordinators: list[OmadaAppTrafficCoordinator],
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Add per-client application traffic sensors as their data appears."""
     known_app_traffic_keys: set[str] = set()
 
     for app_coord in app_traffic_coordinators:
@@ -1796,7 +1688,17 @@ async def async_setup_entry(  # pylint: disable=too-many-locals,too-many-stateme
             app_coord.async_add_listener(_async_check_new_app_traffic)
         )
 
-    # --- Dynamic device daily traffic sensors (skipped when bandwidth toggle is off) ---
+
+def _setup_device_traffic_sensors(
+    entry: OmadaConfigEntry,
+    device_stats_coordinators: list[OmadaDeviceStatsCoordinator],
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Add daily traffic sensors per device, unless turned off in the options."""
+    _enable_device_bandwidth = entry.options.get(
+        CONF_ENABLE_DEVICE_BANDWIDTH_SENSORS, True
+    )
+
     known_traffic_device_macs: set[str] = set()
 
     if not _enable_device_bandwidth:
@@ -1850,31 +1752,7 @@ class OmadaDeviceSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
         self._device_mac = device_mac
         self._attr_unique_id = f"{device_mac}_{description.key}"
 
-        # Set device info
-        device_data = coordinator.data.get("devices", {}).get(device_mac, {})
-
-        # Determine device type and via_device
-        device_type = device_data.get("type", "").lower()
-        uplink_mac = device_data.get("uplink_device_mac")
-
-        # Build device info
-        di = build_infra_device_info(
-            device_mac, device_data, coordinator.api_client.api_url
-        )
-
-        # Only set via_device_id for non-gateway devices
-        if "gateway" not in device_type and "router" not in device_type:
-            # For switches and other devices, use uplink device if available
-            # and already registered.
-            if uplink_mac:
-                via_device_id = resolve_via_device_id(
-                    coordinator.hass, uplink_mac, coordinator.config_entry
-                )
-                if via_device_id is not None:
-                    di["via_device_id"] = via_device_id
-            # No fallback - if no uplink, device is standalone
-
-        self._attr_device_info = di
+        self._attr_device_info = build_linked_infra_device_info(coordinator, device_mac)
 
     @property
     def native_value(self) -> SensorValue:
@@ -1981,7 +1859,7 @@ class OmadaSiteSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
         """Initialize a site-level sensor."""
         super().__init__(coordinator)
         self.entity_description = description
-        site_id = coordinator.site_id
+        site_id = coordinator.entry_site_id
         self._attr_unique_id = f"site_{site_id}_{description.key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"site_{site_id}")},
@@ -2027,9 +1905,11 @@ class OmadaThreatHeatmapSensor(
             native_unit_of_measurement="threats",
             state_class=SensorStateClass.MEASUREMENT,
         )
-        self._attr_unique_id = f"site_{coordinator.site_id}_threat_heatmap_{window}"
+        self._attr_unique_id = (
+            f"site_{coordinator.entry_site_id}_threat_heatmap_{window}"
+        )
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"site_{coordinator.site_id}")},
+            identifiers={(DOMAIN, f"site_{coordinator.entry_site_id}")},
         )
 
     @property
@@ -2512,48 +2392,10 @@ class OmadaWanSpeedTestSensor(OmadaEntity[OmadaWanSpeedTestCoordinator], SensorE
         )
 
 
-class OmadaWanSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
+class OmadaWanSensor(OmadaWanPortEntity, SensorEntity):
     """Sensor for a WAN port metric on a gateway device."""
 
     entity_description: OmadaSensorEntityDescription
-
-    def __init__(
-        self,
-        coordinator: OmadaSiteCoordinator,
-        description: OmadaSensorEntityDescription,
-        gateway_mac: str,
-        port_index: int,
-        port_name: str,
-    ) -> None:
-        """Initialize the WAN port sensor.
-
-        Args:
-            coordinator: Site coordinator providing WAN status data
-            description: Sensor entity description
-            gateway_mac: MAC address of the gateway
-            port_index: Index into the WAN ports list
-            port_name: Human-readable port name (e.g. "WAN1")
-
-        """
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._gateway_mac = gateway_mac
-        self._port_index = port_index
-        self._attr_unique_id = f"{gateway_mac}_wan{port_index}_{description.key}"
-        self._attr_translation_key = description.key
-        self._attr_translation_placeholders = {"port_name": port_name}
-
-        # Link to the parent gateway device.
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, gateway_mac)},
-        )
-
-    def _get_port_data(self) -> dict[str, Any] | None:
-        """Return the WAN port data dict, or None if unavailable."""
-        ports = self.coordinator.data.get("wan_status", {}).get(self._gateway_mac, [])
-        if self._port_index < len(ports):
-            return ports[self._port_index]  # type: ignore[no-any-return]
-        return None
 
     @property
     def native_value(self) -> SensorValue:
@@ -2566,61 +2408,16 @@ class OmadaWanSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
     @property
     def available(self) -> bool:
         """Return if entity is available."""
-        if not self.coordinator.last_update_success:
-            return False
         port_data = self._get_port_data()
-        if port_data is None:
-            return False
-        return self.entity_description.available_fn(port_data)
+        return super().available and self.entity_description.available_fn(
+            port_data or {}
+        )
 
 
-class OmadaVpnSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
+class OmadaVpnSensor(OmadaVpnTunnelEntity, SensorEntity):
     """Sensor for a VPN tunnel metric on a gateway device."""
 
     entity_description: OmadaSensorEntityDescription
-
-    def __init__(
-        self,
-        coordinator: OmadaSiteCoordinator,
-        description: OmadaSensorEntityDescription,
-        gateway_mac: str,
-        vpn_type: str,
-        tunnel_id: str,
-        tunnel_name: str,
-    ) -> None:
-        """Initialize the VPN tunnel sensor.
-
-        Args:
-            coordinator: Site coordinator providing VPN status data
-            description: Sensor entity description
-            gateway_mac: MAC address of the parent gateway
-            vpn_type: VPN type key ("s2s", "server", "client")
-            tunnel_id: Unique tunnel/connection ID from the API
-            tunnel_name: Human-readable tunnel name
-
-        """
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._gateway_mac = gateway_mac
-        self._vpn_type = vpn_type
-        self._tunnel_id = tunnel_id
-        self._attr_unique_id = (
-            f"{gateway_mac}_vpn_{vpn_type}_{tunnel_id}_{description.key}"
-        )
-        self._attr_translation_key = description.key
-        self._attr_translation_placeholders = {"tunnel_name": tunnel_name}
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, gateway_mac)},
-        )
-
-    def _get_tunnel_data(self) -> dict[str, Any] | None:
-        """Return the tunnel data dict, or None if unavailable."""
-        tunnels = self.coordinator.data.get("vpn_status", {}).get(self._vpn_type, [])
-        for tunnel in tunnels:
-            # Match on vpnId (stable config ID) with fallback to id
-            if tunnel.get("vpnId", tunnel.get("id")) == self._tunnel_id:
-                return tunnel  # type: ignore[no-any-return]
-        return None
 
     @property
     def native_value(self) -> SensorValue:
@@ -2630,71 +2427,11 @@ class OmadaVpnSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
             return None
         return self.entity_description.value_fn(tunnel_data)
 
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        if not self.coordinator.last_update_success:
-            return False
-        return self._get_tunnel_data() is not None
 
-
-class OmadaVpnPeerSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
+class OmadaVpnPeerSensor(OmadaVpnPeerEntity, SensorEntity):
     """Sensor for a per-peer VPN metric on a gateway device."""
 
     entity_description: OmadaSensorEntityDescription
-
-    def __init__(
-        self,
-        coordinator: OmadaSiteCoordinator,
-        description: OmadaSensorEntityDescription,
-        gateway_mac: str,
-        vpn_type: str,
-        tunnel_id: str,
-        tunnel_name: str,
-        peer_id: str,
-        peer_name: str,
-    ) -> None:
-        """Initialize the VPN peer sensor.
-
-        Args:
-            coordinator: Site coordinator providing VPN status data
-            description: Sensor entity description
-            gateway_mac: MAC address of the parent gateway
-            vpn_type: VPN type key ("s2s", "server", "client")
-            tunnel_id: Unique tunnel/connection ID from the API
-            tunnel_name: Human-readable tunnel name
-            peer_id: Unique peer ID within the tunnel
-            peer_name: Human-readable peer name
-
-        """
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._gateway_mac = gateway_mac
-        self._vpn_type = vpn_type
-        self._tunnel_id = tunnel_id
-        self._peer_id = peer_id
-        self._attr_unique_id = (
-            f"{gateway_mac}_vpn_peer_{vpn_type}_{tunnel_id}_{peer_id}_{description.key}"
-        )
-        self._attr_translation_key = description.key
-        self._attr_translation_placeholders = {
-            "peer_name": peer_name,
-            "tunnel_name": tunnel_name,
-        }
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, gateway_mac)},
-        )
-
-    def _get_peer_data(self) -> dict[str, Any] | None:
-        """Return the peer data dict within the tunnel, or None if unavailable."""
-        tunnels = self.coordinator.data.get("vpn_status", {}).get(self._vpn_type, [])
-        for tunnel in tunnels:
-            # Match on vpnId (stable config ID) with fallback to id
-            if tunnel.get("vpnId", tunnel.get("id")) == self._tunnel_id:
-                for peer in tunnel.get("peers", []):
-                    if str(peer.get("id")) == self._peer_id:
-                        return peer  # type: ignore[no-any-return]
-        return None
 
     @property
     def native_value(self) -> SensorValue:
@@ -2707,12 +2444,10 @@ class OmadaVpnPeerSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
     @property
     def available(self) -> bool:
         """Return if entity is available."""
-        if not self.coordinator.last_update_success:
-            return False
         peer_data = self._get_peer_data()
-        if peer_data is None:
-            return False
-        return self.entity_description.available_fn(peer_data)
+        return super().available and self.entity_description.available_fn(
+            peer_data or {}
+        )
 
 
 class OmadaDeviceTrafficSensor(OmadaEntity[OmadaDeviceStatsCoordinator], SensorEntity):

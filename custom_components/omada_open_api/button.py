@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from .api import OmadaApiError
-from .const import DOMAIN
+from .const import CONF_ENABLE_CLIENT_RECONNECT_BUTTON, DOMAIN
 from .coordinator import (
     OmadaClientCoordinator,
     OmadaSiteCoordinator,
@@ -92,7 +92,9 @@ async def async_setup_entry(
         _async_check_new_devices()
         entry.async_on_unload(coordinator.async_add_listener(_async_check_new_devices))
 
-    # --- Dynamic client buttons ---
+    # --- Dynamic client reconnect buttons (optional) ---
+    if not entry.options.get(CONF_ENABLE_CLIENT_RECONNECT_BUTTON, True):
+        return
     known_client_macs: set[str] = set()
     client_coordinators: list[OmadaClientCoordinator] = rd.client_coordinators
 
@@ -288,7 +290,7 @@ class OmadaWlanOptimizationButton(
         self._attr_translation_placeholders = {
             "site_name": coordinator.site_name,
         }
-        self._attr_unique_id = f"{DOMAIN}_{coordinator.site_id}_wlan_optimization"
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.entry_site_id}_wlan_optimization"
 
     @property
     def available(self) -> bool:
