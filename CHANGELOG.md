@@ -9,7 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 - Optional per-rule switches can enable and disable gateway ACL rules in both
   profile and custom modes, with a configurable polling interval
-  ([#145](https://github.com/bullitt186/ha-omada-open-api/issues/145)).
+  ([#145](https://github.com/bullitt186/ha-omada-open-api/issues/145); thanks
+  @Ayuus in [#188](https://github.com/bullitt186/ha-omada-open-api/pull/188) and
+  @Bjoern3003 in [#226](https://github.com/bullitt186/ha-omada-open-api/pull/226)).
 
 ## [1.12.1] - 2026-11-25
 

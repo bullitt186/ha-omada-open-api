@@ -140,6 +140,7 @@ async def test_setup_helper_separates_current_and_entry_site_ids(
     coordinator = coordinators[TEST_SITE_ID]
     assert coordinator.site_id == "replacement-site"
     assert coordinator.entry_site_id == TEST_SITE_ID
+    assert coordinator.site_name == TEST_SITE_NAME
     mock_api_client.get_gateway_acls.assert_awaited_once_with("replacement-site")
 
 
