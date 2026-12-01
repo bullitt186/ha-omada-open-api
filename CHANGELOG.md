@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Home Assistant 2026.12 no longer logs device metadata deprecation warnings
+  for Omada devices and tracked clients (#223, @hmmbob).
 - The WAN *internet* binary sensor now turns off when the gateway's online
   detection reports the port offline, for example when the gateway sits behind
   an ISP router whose own line is down. Before, it stayed on as long as the WAN
