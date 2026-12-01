@@ -13,6 +13,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   @Ayuus in [#188](https://github.com/bullitt186/ha-omada-open-api/pull/188) and
   @Bjoern3003 in [#226](https://github.com/bullitt186/ha-omada-open-api/pull/226)).
 
+### Fixed
+
+- Home Assistant 2026.12 no longer logs device metadata deprecation warnings
+  for Omada devices and tracked clients (#223, @hmmbob).
+- The WAN *internet* binary sensor now turns off when the gateway's online
+  detection reports the port offline, for example when the gateway sits behind
+  an ISP router whose own line is down. Before, it stayed on as long as the WAN
+  connection to that router was up. The *connected* sensor is unchanged
+  (#217, thanks to @DevLn).
+
 ## [1.12.1] - 2026-11-25
 
 ### Fixed
