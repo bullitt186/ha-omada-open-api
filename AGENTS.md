@@ -381,6 +381,22 @@ test that kills it, or state in the pull request why the mutant is equivalent
 to the original. The scheduled `Mutation testing` workflow runs the full
 mutation run weekly and reports the score; it does not block pull requests.
 
+A local run of a large module (for example `config_flow.py`, about 2,250
+mutants) takes hours and can exhaust the memory of a small machine. Run one
+mutation job at a time, or measure on GitHub instead: push the branch, then
+
+```bash
+gh workflow run mutation.yml --ref <branch>
+gh run download <run-id> -n mutation-<module>
+```
+
+The workflow mutates every module as its own job. The artifact holds
+`<module>.json` (the score) and `<module>-survivors.txt`. The baseline is the
+same module in the latest scheduled run on `main` (or in a run of a branch that
+leaves it unchanged). To read a survivor's diff without running the tests,
+generate the mutants locally (`python -c "import mutmut.__main__ as m;
+m.create_mutants(1)"`) and call `mutmut show <name>`.
+
 Keep the lint, complexity, type-checking, and coverage thresholds in
 `pyproject.toml`, `.pre-commit-config.yaml`, and the coverage scripts as they
 are. When a change exceeds a threshold, refactor. Raise a threshold or add a
