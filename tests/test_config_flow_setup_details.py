@@ -349,3 +349,74 @@ async def test_setup_finishes_without_applications(
         "selected_clients": [WIRED["mac"]],
         "selected_applications": [],
     }
+
+
+def _patch_fusion(controller_id: Any) -> Any:
+    kwargs = (
+        {"side_effect": controller_id}
+        if isinstance(controller_id, BaseException)
+        else {"return_value": controller_id}
+    )
+    return patch(
+        "custom_components.omada_open_api.config_flow.async_get_controller_id",
+        AsyncMock(**kwargs),
+    )
+
+
+def _patch_web_login() -> Any:
+    return patch(
+        "custom_components.omada_open_api.config_flow.WebSessionAuth.authenticate",
+        AsyncMock(),
+    )
+
+
+async def test_fusion_form_suggests_https_and_names_an_example(
+    hass: HomeAssistant,
+) -> None:
+    """The Fusion form suggests https:// and shows the README example URL."""
+    result = await _start(hass, "fusion")
+
+    assert result["step_id"] == "fusion"
+    markers = {str(marker): marker for marker in result["data_schema"].schema}
+    assert set(markers) == {"api_url", "username", "password"}
+    assert markers["api_url"].description == {"suggested_value": "https://"}
+    assert result["description_placeholders"] == {"example_url": "https://192.168.1.1"}
+
+
+async def test_fusion_url_is_stripped_and_http_accepted(hass: HomeAssistant) -> None:
+    """A plain http:// URL is accepted and used without its trailing slash."""
+    result = await _start(hass, "fusion")
+    with (
+        _patch_fusion("cid_1") as controller_id,
+        _patch_web_login(),
+        patch.object(OmadaConfigFlow, "_get_fusion_session"),
+        _patch("_get_sites", return_value=SITES[:1]),
+        _patch("_get_clients", return_value=[]),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"api_url": "http://gateway.example/", "username": "u", "password": "p"},
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert controller_id.await_args.args[1] == "http://gateway.example"
+    assert result["data"]["api_url"] == "http://gateway.example"
+    assert result["data"]["selected_sites"] == ["site_a"]
+
+
+@pytest.mark.parametrize(
+    ("error", "key"), [(TimeoutError(), "timeout"), (RuntimeError("x"), "unknown")]
+)
+async def test_fusion_errors_keep_the_form(
+    hass: HomeAssistant, error: BaseException, key: str
+) -> None:
+    """A failed gateway check shows the error key on the Fusion form."""
+    result = await _start(hass, "fusion")
+    with _patch_fusion(error), patch.object(OmadaConfigFlow, "_get_fusion_session"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"api_url": "https://gateway.example", "username": "u", "password": "p"},
+        )
+
+    assert result["step_id"] == "fusion"
+    assert result["errors"] == {"base": key}
