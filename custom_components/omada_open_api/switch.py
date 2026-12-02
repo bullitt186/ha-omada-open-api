@@ -564,7 +564,10 @@ class OmadaAclSwitch(
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="gateway_acl_failed",
-                translation_placeholders={"acl_name": self._acl_name},
+                translation_placeholders={
+                    "acl_name": self._acl_name,
+                    "error": str(err),
+                },
             ) from err
         await self.coordinator.async_request_refresh()
 
