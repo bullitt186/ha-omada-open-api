@@ -1,43 +1,47 @@
-## What's Changed in v1.12.1
+## What's Changed in v1.13.0b1
 
-This release fixes large installations losing sites, devices or clients,
-makes four entity options take effect, and fixes two Fusion gateway setup
-problems. These fixes were tested as the beta v1.12.1b1, which ran without
-problems.
+> **Beta release:** HACS offers this version only when beta versions are
+> enabled for this repository. Please report problems before the stable
+> release.
+
+This release adds optional switches that turn gateway ACL rules on and off,
+and fixes the WAN internet sensor and a Home Assistant 2026.12 deprecation
+warning.
+
+### New
+
+- **Gateway ACL rule switches** (#145). Turn individual gateway ACL rules on
+  and off from Home Assistant, for example to open a firewall rule only when
+  you need it. The switches are off by default: enable **Options → Gateway
+  Entity Settings → Gateway ACL rule switches**. They need API credentials
+  with write access and work with both ACL modes of the controller (through
+  profiles and custom). The rule list is polled every 60 seconds by default;
+  change it under **Options → Update Intervals**. Thanks to @Ayuus (#188) and
+  @Bjoern3003 (#226).
 
 ### Fixes
 
-- **Sites and devices beyond the first 100** (#186). Controllers with more
-  than 100 sites, and sites with more than 100 devices, showed only the first
-  100. All of them are now shown.
-- **Clients beyond the first 1,000** (#194). On a site with more than 1,000
-  clients, selected clients past the first 1,000 lost their entities. All
-  client pages are now read.
-- **Four entity options had no effect** (#184). *Client count sensors*,
-  *Radio utilization sensors*, *Network access switch* and *Reconnect button*
-  were saved but ignored. They now take effect.
-- **Adding an already configured Fusion gateway** (#195) showed an "Unknown
-  error". It now tells you that the gateway is already configured.
-- **Fusion gateway after a site ID change** (#196). When a Fusion gateway
-  reported its only site under a new ID, for example after a firmware update,
-  the integration kept requesting the old site. It now uses the current site,
-  and your existing entities, their history and automations stay as they are.
+- **WAN internet sensor** (#217). The sensor now turns off when the gateway's
+  online detection reports the port offline, for example when the gateway sits
+  behind an ISP router whose own line is down. Before, it stayed on as long as
+  the connection to that router was up. Thanks to @DevLn.
+- **Home Assistant 2026.12** (#223). Home Assistant no longer logs device
+  metadata deprecation warnings for Omada devices and tracked clients. Thanks
+  to @hmmbob.
 
 ### Under the hood
 
-- The configuration flow now uses the same API client as the integration, and
-  the setup code is split into smaller modules. Behaviour stays the same.
-- The project now follows a shared contributor setup: a changelog, a pull
-  request template, architecture decision records and a scope document.
+- Many new tests for the configuration and options flows, the buttons, client
+  data and platform setup; they check behaviour, not only that code runs.
+- CI and dependency updates.
 
 ### Upgrade notes
 
-None for most installations. All four options from #184 default to on. If you
-turned one of them off earlier, its entities now stop updating and show as
-unavailable; remove them in the entity settings if you do not want them
-listed.
+None. The ACL switches stay off until you enable them. Rules the controller
+cannot return through the Open API are skipped; opening such a rule in the
+Omada UI and saving it once without changes makes it available.
 
 ### Full changelog
 
-[CHANGELOG.md](https://github.com/bullitt186/ha-omada-open-api/blob/v1.12.1/CHANGELOG.md)
-· [Compare v1.12.0...v1.12.1](https://github.com/bullitt186/ha-omada-open-api/compare/v1.12.0...v1.12.1)
+[CHANGELOG.md](https://github.com/bullitt186/ha-omada-open-api/blob/v1.13.0b1/CHANGELOG.md)
+· [Compare v1.12.1...v1.13.0b1](https://github.com/bullitt186/ha-omada-open-api/compare/v1.12.1...v1.13.0b1)
