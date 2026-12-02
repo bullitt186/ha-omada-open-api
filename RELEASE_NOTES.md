@@ -1,4 +1,4 @@
-## What's Changed in v1.13.0b1
+## What's Changed in v1.13.0b2
 
 > **Beta release:** HACS offers this version only when beta versions are
 > enabled for this repository. Please report problems before the stable
@@ -21,6 +21,10 @@ warning.
 
 ### Fixes
 
+- **Clearer error when an ACL switch cannot change a rule** (#236, new in
+  b2). The message now names the controller's reason, for example its error
+  code, in the notification and in the log. If switching a rule fails for
+  you, please report that message.
 - **WAN internet sensor** (#217). The sensor now turns off when the gateway's
   online detection reports the port offline, for example when the gateway sits
   behind an ISP router whose own line is down. Before, it stayed on as long as
@@ -43,5 +47,5 @@ Omada UI and saving it once without changes makes it available.
 
 ### Full changelog
 
-[CHANGELOG.md](https://github.com/bullitt186/ha-omada-open-api/blob/v1.13.0b1/CHANGELOG.md)
-· [Compare v1.12.1...v1.13.0b1](https://github.com/bullitt186/ha-omada-open-api/compare/v1.12.1...v1.13.0b1)
+[CHANGELOG.md](https://github.com/bullitt186/ha-omada-open-api/blob/v1.13.0b2/CHANGELOG.md)
+· [Compare v1.12.1...v1.13.0b2](https://github.com/bullitt186/ha-omada-open-api/compare/v1.12.1...v1.13.0b2)
