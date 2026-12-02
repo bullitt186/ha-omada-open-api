@@ -731,7 +731,7 @@
             "message": "Failed to block client {mac}."
         },
         "gateway_acl_failed": {
-            "message": "Failed to change gateway ACL rule {acl_name}."
+            "message": "Failed to change gateway ACL rule {acl_name}: {error}"
         },
         "site_led_failed": {
             "message": "Failed to change the LED setting for site {site}."

@@ -481,9 +481,9 @@ async def test_switch_name_uses_legacy_name_when_no_description(
 async def test_switch_write_error_carries_translation_details(
     hass: HomeAssistant, mock_api_client: MagicMock
 ) -> None:
-    """The error shown to the user is translatable and names the rule."""
+    """The error names the rule and the controller's reason for refusing it."""
     mock_api_client.set_gateway_acl_status = AsyncMock(
-        side_effect=OmadaApiError("denied")
+        side_effect=OmadaApiError("API error -1: General error", error_code=-1)
     )
     switch = OmadaAclSwitch(_coordinator(hass, mock_api_client), "acl-1")
 
@@ -492,7 +492,10 @@ async def test_switch_write_error_carries_translation_details(
 
     assert raised.value.translation_domain == DOMAIN
     assert raised.value.translation_key == "gateway_acl_failed"
-    assert raised.value.translation_placeholders == {"acl_name": "Block IoT"}
+    assert raised.value.translation_placeholders == {
+        "acl_name": "Block IoT",
+        "error": "API error -1: General error",
+    }
 
 
 async def test_rules_added_later_get_a_switch_and_unload_stops_listening(

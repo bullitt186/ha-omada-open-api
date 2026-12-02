@@ -15,6 +15,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- When turning a gateway ACL rule switch on or off fails, the error now names
+  the controller's reason (error code and message) instead of only the rule, in
+  the notification and in the Home Assistant log
+  ([#236](https://github.com/bullitt186/ha-omada-open-api/issues/236)).
 - Home Assistant 2026.12 no longer logs device metadata deprecation warnings
   for Omada devices and tracked clients (#223, @hmmbob).
 - The WAN *internet* binary sensor now turns off when the gateway's online
