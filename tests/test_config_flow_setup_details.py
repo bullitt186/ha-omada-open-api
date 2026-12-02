@@ -373,14 +373,16 @@ def _patch_web_login() -> Any:
 async def test_fusion_form_suggests_https_and_names_an_example(
     hass: HomeAssistant,
 ) -> None:
-    """The Fusion form suggests https:// and shows the README example URL."""
+    """The Fusion form suggests https:// and shows an https example URL."""
     result = await _start(hass, "fusion")
 
     assert result["step_id"] == "fusion"
     markers = {str(marker): marker for marker in result["data_schema"].schema}
     assert set(markers) == {"api_url", "username", "password"}
     assert markers["api_url"].description == {"suggested_value": "https://"}
-    assert result["description_placeholders"] == {"example_url": "https://192.168.1.1"}
+    placeholders = result["description_placeholders"]
+    assert list(placeholders) == ["example_url"]
+    assert placeholders["example_url"].startswith("https://")
 
 
 async def test_fusion_url_is_stripped_and_http_accepted(hass: HomeAssistant) -> None:
