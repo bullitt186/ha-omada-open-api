@@ -162,8 +162,10 @@ It is distributed through HACS.
 | Mutation testing of changed code | `make mutate` (mutmut on the integration modules changed against `origin/main`; `make mutate-results` lists survivors) |
 | Tests only | `make test` (stops at the first failure) or `pytest tests/test_<area>.py -x -v --tb=short` |
 
-CI additionally runs the HACS and hassfest validation, a secret scan, CodeQL
-and dependency review, and repo-kit's `PR hygiene`.
+CI additionally runs the HACS and hassfest validation, a secret scan and
+repo-kit's `PR hygiene` on every pull request; CodeQL and dependency review run
+on release pull requests (head branch `release/…`), CodeQL also nightly
+(repo-kit ADR-0012).
 
 ### Scope and sources of truth
 

@@ -5,8 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Nightly run of the release profile (repo-kit ADR-0012); the secret scan also runs on every pull request.
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,6 +29,8 @@ jobs:
 
   codeql:
     name: CodeQL
+    # Release profile (repo-kit ADR-0012): release pull requests and the nightly run only.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,7 +51,8 @@ jobs:
 
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    # Release profile (repo-kit ADR-0012): release pull requests only; it needs a pull request's diff.
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-latest
     steps:
       - name: Review dependency changes
