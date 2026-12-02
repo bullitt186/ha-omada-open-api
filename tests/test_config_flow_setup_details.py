@@ -269,9 +269,8 @@ async def test_full_cloud_setup_stores_connection_and_selection(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     data = dict(result["data"])
-    assert dt.datetime.fromisoformat(data.pop("token_expires_at")) > dt.datetime.now(
-        dt.UTC
-    )
+    expires = dt.datetime.fromisoformat(data.pop("token_expires_at"))
+    assert expires > dt.datetime.now(dt.UTC)
     assert data == {
         "controller_type": "cloud",
         "auth_mode": "openapi",
