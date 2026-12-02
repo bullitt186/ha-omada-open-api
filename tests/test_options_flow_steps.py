@@ -224,3 +224,21 @@ async def test_range_limits(
             await hass.config_entries.options.async_configure(
                 result["flow_id"], {**STEP_DEFAULTS[step], key: high + 1}
             )
+
+
+@pytest.mark.parametrize(("step", "key", "low", "high"), STEP_RANGES)
+async def test_numbers_sent_as_text_are_stored_as_integers(
+    hass: HomeAssistant, step: str, key: str, low: int, high: int
+) -> None:
+    """A number submitted as text is saved as an integer."""
+    entry = _entry(hass, {})
+    value = (low + high) // 2
+
+    with patch("custom_components.omada_open_api.async_setup_entry", return_value=True):
+        result = await _open_step(hass, entry, step)
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {**STEP_DEFAULTS[step], key: str(value)}
+        )
+
+    assert entry.options[key] == value
+    assert isinstance(entry.options[key], int)
