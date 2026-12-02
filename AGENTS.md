@@ -409,8 +409,9 @@ Run the repository's pre-commit hook as part of every commit (`make install`
 installs it).
 
 In Claude Code, `scripts/agent-stop-check.sh` runs as a `Stop` hook: when the
-working tree has changes, it runs Ruff, strict mypy, and the unit tests, and
-sends the agent back to work if one of them fails. The hook is registered in
+working tree has changes, it runs Ruff, strict mypy, the unit tests, and a
+gitleaks secret scan of the uncommitted changes, and sends the agent back to
+work if one of them fails. The hook is registered in
 the tracked `.claude/settings.json`; keep machine-specific settings and secrets
 in the untracked `.claude/settings.local.json`.
 
