@@ -764,6 +764,69 @@ async def test_block_switch_restore_ignored_when_client_listed(
     assert switch.is_on is True
 
 
+async def test_block_switch_unblocked_in_app_then_hidden_is_unavailable(
+    hass: HomeAssistant,
+) -> None:
+    """A block lifted on the controller is forgotten, so a later absence means offline."""
+    raw = dict(SAMPLE_CLIENT_WIRELESS)
+    raw["blocked"] = True
+    coordinator = _build_client_coordinator(hass, {WIRELESS_MAC: process_client(raw)})
+    switch = OmadaClientBlockSwitch(coordinator=coordinator, client_mac=WIRELESS_MAC)
+
+    with patch.object(switch, "async_write_ha_state"):
+        # Unblocked in the Omada app while online: listed again, not blocked.
+        coordinator.data = {WIRELESS_MAC: process_client(SAMPLE_CLIENT_WIRELESS)}
+        switch._handle_coordinator_update()
+        assert switch.is_on is True
+        # Then it goes offline.
+        coordinator.data = {}
+        switch._handle_coordinator_update()
+
+    assert switch.available is False
+    assert switch.is_on is None
+
+
+async def test_block_switch_restore_ignored_then_client_offline(
+    hass: HomeAssistant,
+) -> None:
+    """A restored off is ignored while the client is listed unblocked, also once it leaves."""
+    data = process_client(SAMPLE_CLIENT_WIRELESS)
+    switch = _create_block_switch(hass, WIRELESS_MAC, {WIRELESS_MAC: data})
+    switch.hass = hass
+    switch.entity_id = "switch.client_network_access"
+
+    with patch.object(
+        switch,
+        "async_get_last_state",
+        new=AsyncMock(return_value=State(switch.entity_id, "off")),
+    ):
+        await switch.async_added_to_hass()
+
+    switch.coordinator.data = {}
+    with patch.object(switch, "async_write_ha_state"):
+        switch._handle_coordinator_update()
+
+    assert switch.available is False
+    assert switch.is_on is None
+
+
+async def test_block_switch_blocked_at_creation_then_hidden(
+    hass: HomeAssistant,
+) -> None:
+    """A client already blocked when the switch is created stays off once hidden."""
+    raw = dict(SAMPLE_CLIENT_WIRELESS)
+    raw["blocked"] = True
+    coordinator = _build_client_coordinator(hass, {WIRELESS_MAC: process_client(raw)})
+    switch = OmadaClientBlockSwitch(coordinator=coordinator, client_mac=WIRELESS_MAC)
+
+    coordinator.data = {}
+    with patch.object(switch, "async_write_ha_state"):
+        switch._handle_coordinator_update()
+
+    assert switch.available is True
+    assert switch.is_on is False
+
+
 # ===========================================================================
 # OmadaLedSwitch tests
 # ===========================================================================
