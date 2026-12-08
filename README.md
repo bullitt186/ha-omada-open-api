@@ -229,6 +229,7 @@ combination.
 | Switch | `switch.home_led` | Site-wide device LED control |
 | Button | `button.home_wlan_optimization` | Start WLAN/RF optimization |
 | Binary Sensor | `binary_sensor.home_wlan_optimization_running` | WLAN optimization running state |
+| Sensor | `sensor.home_guest_wifi_wi_fi_password` | Opt-in, one per SSID (see Site Entity Settings): time the SSID name or pre-shared key last changed; attributes `ssid`, `password`, `wifi_qr`, `security`, `guest`, `hidden`, `wlan_name` |
 
 ### Per Gateway WAN Port
 
@@ -362,6 +363,26 @@ automation:
         data:
           title: "Performance Alert"
           message: "Main switch CPU above 80% for 5 minutes"
+```
+
+### Notify When a Wi-Fi Password Changes
+
+Needs **SSID password sensors** (Options → Site Entity Settings).
+
+```yaml
+automation:
+  - alias: "Guest Wi-Fi password changed"
+    trigger:
+      - platform: state
+        entity_id: sensor.home_guest_wifi_wi_fi_password
+        not_from: [unavailable, unknown]
+    action:
+      - action: notify.mobile_app_phone
+        data:
+          title: "Guest Wi-Fi password changed"
+          message: >-
+            {{ state_attr(trigger.entity_id, 'ssid') }}:
+            {{ state_attr(trigger.entity_id, 'password') }}
 ```
 
 ### Disable PoE at Night
@@ -539,6 +560,7 @@ from being created.
 | Parameter | Default | Description |
 |---|---|---|
 | **Threat heatmap sensors** | Enabled | Enables/disables the four threat heatmap sensors (hourly/daily/weekly/monthly) per site. Disable if your controller doesn't support the Omada Threat Management endpoint. |
+| **SSID password sensors** | Disabled | Creates one diagnostic sensor per SSID on the site device. Its state is the time the SSID name or pre-shared key last changed (kept across restarts), so an automation can notify on a change. Attributes: `ssid`, `password`, `wifi_qr` (a `WIFI:T:WPA;S:…;P:…;;` payload for a QR-code card), `security`, `guest`, `hidden`, `wlan_name`. The key is read from the SSID detail endpoint every 5 minutes, one request per SSID. `password` and `wifi_qr` are not written to the recorder, but they are in the state machine, so every Home Assistant user who can see the entity can read the key. Open networks have no `password`. |
 
 ### Gateway Entity Settings
 
