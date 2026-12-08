@@ -326,6 +326,18 @@ Change which clients are tracked without opening the options flow, for example f
 
 Clients that are already tracked (or not tracked) are skipped; if nothing changes, the entry is not reloaded.
 
+### `omada_open_api.rename_client`
+
+Sets the name of a client on the controller. Only the controller's name changes: a name you gave the device in Home Assistant is not touched and keeps precedence. The integration shows the new controller name after the next poll.
+
+| Field | Required | Description |
+|---|---|---|
+| `mac` | Yes | MAC address of the client, in any separator style. |
+| `name` | Yes | New name of the client. |
+| `config_entry_id` | No | Omada config entry to use. If omitted, the first loaded Omada integration is used. |
+
+The client's site is taken from the clients the controller lists as connected. For a client that is not connected, the action works only if the entry has a single site.
+
 ## Automation Examples
 
 ### Alert When an AP Goes Offline

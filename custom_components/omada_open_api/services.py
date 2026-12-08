@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 import probatio as vol
 
+from .api import OmadaApiError
 from .clients import normalize_client_mac
 from .const import CONF_SELECTED_CLIENTS, DOMAIN
 
@@ -38,6 +39,13 @@ _TRACK_SCHEMA = vol.All(
         vol.Optional("all_connected"): cv.boolean,
     },
     cv.has_at_least_one_key("macs", "all_connected"),
+)
+_RENAME_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): cv.string,
+        vol.Required("mac"): _mac,
+        vol.Required("name"): vol.All(cv.string, vol.Length(min=1)),
+    }
 )
 _UNTRACK_SCHEMA = vol.Schema(
     {
@@ -74,6 +82,40 @@ def _resolve_entry(
             translation_placeholders={"config_entry_id": config_entry_id},
         )
     return target_entry
+
+
+async def _rename_client(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Rename a client on the controller (Home Assistant names are untouched)."""
+    entry = _resolve_entry(hass, call.data.get("config_entry_id"))
+    mac = call.data["mac"]
+    coordinators = entry.runtime_data.coordinators
+    # The client's site and its spelling of the MAC come from the clients the
+    # controller lists as connected; an offline client is only found when the
+    # entry has a single site, with the MAC in Omada format.
+    site_id: str | None = None
+    client_mac = "-".join(mac[i : i + 2] for i in range(0, 12, 2))
+    for coord_site_id, coordinator in coordinators.items():
+        for client in (coordinator.data or {}).get("all_clients", []):
+            if normalize_client_mac(client.get("mac") or "") == mac:
+                site_id, client_mac = coord_site_id, client["mac"]
+    if site_id is None and len(coordinators) == 1:
+        site_id = next(iter(coordinators))
+    if site_id is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="client_site_unknown",
+            translation_placeholders={"mac": client_mac},
+        )
+    try:
+        await entry.runtime_data.api_client.rename_client(
+            site_id, client_mac, call.data["name"]
+        )
+    except OmadaApiError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="client_rename_failed",
+            translation_placeholders={"mac": client_mac},
+        ) from err
 
 
 @callback
@@ -165,6 +207,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         if kept != current:
             _set_selected_clients(entry, kept)
 
+    async def rename_client_service(call: ServiceCall) -> None:
+        """Rename a client on the controller (Home Assistant names are untouched)."""
+        await _rename_client(hass, call)
+
     hass.services.async_register(
         DOMAIN,
         "debug_ssid_switches",
@@ -175,4 +221,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, "untrack_clients", untrack_clients_service, schema=_UNTRACK_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, "rename_client", rename_client_service, schema=_RENAME_SCHEMA
     )
