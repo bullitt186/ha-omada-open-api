@@ -808,6 +808,38 @@
                     "description": "Omada config entry to inspect. If omitted, the first loaded Omada integration is used."
                 }
             }
+        },
+        "track_clients": {
+            "name": "Track clients",
+            "description": "Adds clients to the tracked clients of an Omada entry, like selecting them in the options. The entry reloads to create their entities.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry ID",
+                    "description": "Omada config entry to change. If omitted, the first loaded Omada integration is used."
+                },
+                "macs": {
+                    "name": "MAC addresses",
+                    "description": "MAC addresses of the clients to track."
+                },
+                "all_connected": {
+                    "name": "All connected clients",
+                    "description": "Also track every client the controller lists as connected now."
+                }
+            }
+        },
+        "untrack_clients": {
+            "name": "Untrack clients",
+            "description": "Removes clients from the tracked clients of an Omada entry and removes their entities. The entry reloads.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry ID",
+                    "description": "Omada config entry to change. If omitted, the first loaded Omada integration is used."
+                },
+                "macs": {
+                    "name": "MAC addresses",
+                    "description": "MAC addresses of the clients to stop tracking."
+                }
+            }
         }
     }
 }

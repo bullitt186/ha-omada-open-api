@@ -314,6 +314,18 @@ Writes SSID switch diagnostics (write access, SSIDs per site, created SSID switc
 
 The action fails with a clear error if the entry does not exist or is not loaded. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md#debug-services) for how to read the output.
 
+### `omada_open_api.track_clients` and `omada_open_api.untrack_clients`
+
+Change which clients are tracked without opening the options flow, for example from an automation or a dashboard button. They change the same *Selected clients* option as the options flow, so the entry reloads afterwards and creates or removes the clients' entities, like after saving the options.
+
+| Field | Action | Required | Description |
+|---|---|---|---|
+| `macs` | both | `untrack_clients`: yes; `track_clients`: unless `all_connected` is set | MAC addresses, in any separator style. |
+| `all_connected` | `track_clients` | No | Also track every client the controller lists as connected now. |
+| `config_entry_id` | both | No | Omada config entry to change. If omitted, the first loaded Omada integration is used. |
+
+Clients that are already tracked (or not tracked) are skipped; if nothing changes, the entry is not reloaded.
+
 ## Automation Examples
 
 ### Alert When an AP Goes Offline

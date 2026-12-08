@@ -3,21 +3,77 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+import probatio as vol
 
-from .const import DOMAIN
+from .clients import normalize_client_mac
+from .const import CONF_SELECTED_CLIENTS, DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
 
-    from .types import OmadaRuntimeData
+    from .types import OmadaConfigEntry, OmadaRuntimeData
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _mac(value: object) -> str:
+    """Validate a client MAC (any separator style) and return it normalized."""
+    mac = normalize_client_mac(cv.string(value))
+    if not re.fullmatch(r"[0-9A-F]{12}", mac):
+        raise vol.Invalid(f"{value!r} is not a MAC address")
+    return mac
+
+
+_TRACK_SCHEMA = vol.All(
+    {
+        vol.Optional("config_entry_id"): cv.string,
+        vol.Optional("macs"): vol.All(cv.ensure_list, [_mac]),
+        vol.Optional("all_connected"): cv.boolean,
+    },
+    cv.has_at_least_one_key("macs", "all_connected"),
+)
+_UNTRACK_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): cv.string,
+        vol.Required("macs"): vol.All(cv.ensure_list, [_mac]),
+    }
+)
+
+
+def _resolve_entry(
+    hass: HomeAssistant, config_entry_id: str | None
+) -> OmadaConfigEntry:
+    """Return the loaded Omada entry a service call targets."""
+    if not config_entry_id:
+        # Documented fallback: use the first loaded Omada entry.
+        loaded = hass.config_entries.async_loaded_entries(DOMAIN)
+        if not loaded:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="no_loaded_entry",
+            )
+        return loaded[0]
+    target_entry = hass.config_entries.async_get_entry(config_entry_id)
+    if not target_entry or target_entry.domain != DOMAIN:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="config_entry_not_found",
+            translation_placeholders={"config_entry_id": config_entry_id},
+        )
+    if target_entry.state is not ConfigEntryState.LOADED:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="config_entry_not_loaded",
+            translation_placeholders={"config_entry_id": config_entry_id},
+        )
+    return target_entry
 
 
 @callback
@@ -26,29 +82,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def debug_ssid_switches_service(call: ServiceCall) -> None:
         """Service to dump SSID switch diagnostic information."""
-        config_entry_id = call.data.get("config_entry_id")
-        if not config_entry_id:
-            # Documented fallback: use the first loaded Omada entry.
-            loaded = hass.config_entries.async_loaded_entries(DOMAIN)
-            if not loaded:
-                raise ServiceValidationError(
-                    translation_domain=DOMAIN,
-                    translation_key="no_loaded_entry",
-                )
-            config_entry_id = loaded[0].entry_id
-        target_entry = hass.config_entries.async_get_entry(config_entry_id)
-        if not target_entry or target_entry.domain != DOMAIN:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="config_entry_not_found",
-                translation_placeholders={"config_entry_id": config_entry_id},
-            )
-        if target_entry.state is not ConfigEntryState.LOADED:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="config_entry_not_loaded",
-                translation_placeholders={"config_entry_id": config_entry_id},
-            )
+        target_entry = _resolve_entry(hass, call.data.get("config_entry_id"))
+        config_entry_id = target_entry.entry_id
         runtime_data: OmadaRuntimeData = target_entry.runtime_data
         coordinators = runtime_data.coordinators
         has_write_access = runtime_data.has_write_access
@@ -89,8 +124,55 @@ def async_setup_services(hass: HomeAssistant) -> None:
             _LOGGER.info("  - %s (%s)", ent.entity_id, ent.unique_id)
         _LOGGER.info("=== End SSID Switch Diagnostic Info ===")
 
+    def _set_selected_clients(entry: OmadaConfigEntry, macs: list[str]) -> None:
+        # The entry's update listener reloads the entry and removes the devices
+        # of deselected clients, exactly as after saving the options flow.
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_SELECTED_CLIENTS: macs}
+        )
+
+    async def track_clients_service(call: ServiceCall) -> None:
+        """Add clients to the tracked clients of an entry."""
+        entry = _resolve_entry(hass, call.data.get("config_entry_id"))
+        # Use the controller's own spelling for clients it lists now, so the
+        # coordinator's exact-match filter finds them; others get the Omada
+        # format (upper-case, hyphen separated).
+        live: dict[str, str] = {}
+        for coordinator in entry.runtime_data.coordinators.values():
+            for client in (coordinator.data or {}).get("all_clients", []):
+                if mac := client.get("mac"):
+                    live[normalize_client_mac(mac)] = mac
+        requested = list(call.data.get("macs", []))
+        if call.data.get("all_connected"):
+            requested += list(live)
+        current = list(entry.options.get(CONF_SELECTED_CLIENTS, []))
+        known = {normalize_client_mac(mac) for mac in current}
+        for mac in requested:
+            if mac not in known:
+                known.add(mac)
+                current.append(
+                    live.get(mac, "-".join(mac[i : i + 2] for i in range(0, 12, 2)))
+                )
+        if current != entry.options.get(CONF_SELECTED_CLIENTS, []):
+            _set_selected_clients(entry, current)
+
+    async def untrack_clients_service(call: ServiceCall) -> None:
+        """Remove clients from the tracked clients of an entry."""
+        entry = _resolve_entry(hass, call.data.get("config_entry_id"))
+        drop = set(call.data["macs"])
+        current = list(entry.options.get(CONF_SELECTED_CLIENTS, []))
+        kept = [mac for mac in current if normalize_client_mac(mac) not in drop]
+        if kept != current:
+            _set_selected_clients(entry, kept)
+
     hass.services.async_register(
         DOMAIN,
         "debug_ssid_switches",
         debug_ssid_switches_service,
+    )
+    hass.services.async_register(
+        DOMAIN, "track_clients", track_clients_service, schema=_TRACK_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, "untrack_clients", untrack_clients_service, schema=_UNTRACK_SCHEMA
     )
