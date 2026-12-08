@@ -1,0 +1,18 @@
+# Findings in git history that are not live secrets. Format: commit:file:rule:line.
+
+# Long-lived access token of a local devcontainer Home Assistant (a089a70,
+# removed in #248). The instance that issued it no longer exists and the
+# token is rejected, so it grants no access.
+a089a707b06875c99b234420010f070ffc266106:.vscode/mcp.json:jwt:21
+
+# Sample request and response values from TP-Link's Open API access guide,
+# added as reference documentation in 7b92e5f and removed in 296a009. They are
+# documentation examples (localhost controller, sample login), not credentials
+# of any deployment; access and refresh tokens in them expire after hours/days.
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:88
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:100
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:127
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:131
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:173
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:186
+7b92e5f1791ad833d6e83f789b8aab01116bcf08:Open API Access Guide.txt:generic-api-key:190
