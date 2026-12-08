@@ -15,6 +15,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- On controllers that only list online clients (Omada 5.15, using the v1 clients
+  endpoint), blocking a client from Home Assistant no longer makes its *Network
+  access* switch unavailable: the switch remembers the block (also across restarts)
+  and stays off, so the client can be unblocked from Home Assistant again
+  ([#247](https://github.com/bullitt186/ha-omada-open-api/issues/247); thanks
+  @ot316 in [#244](https://github.com/bullitt186/ha-omada-open-api/pull/244)).
 - When turning a gateway ACL rule switch on or off fails, the error now names
   the controller's reason (error code and message) instead of only the rule, in
   the notification and in the Home Assistant log
