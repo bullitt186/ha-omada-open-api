@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- New action `omada_open_api.rename_client` sets a client's name on the
+  controller. A name given to the device in Home Assistant keeps precedence
+  ([#246](https://github.com/bullitt186/ha-omada-open-api/issues/246)).
 - Optional per-rule switches can enable and disable gateway ACL rules in both
   profile and custom modes, with a configurable polling interval
   ([#145](https://github.com/bullitt186/ha-omada-open-api/issues/145); thanks

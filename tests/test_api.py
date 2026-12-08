@@ -1560,6 +1560,36 @@ async def test_block_client(hass: HomeAssistant, mock_config_entry) -> None:
     assert "/clients/11-22-33-44-55-AA/block" in call_url
 
 
+async def test_rename_client(hass: HomeAssistant, mock_config_entry) -> None:
+    """Test rename_client sends PATCH with the name to the client name endpoint."""
+    mock_session = MagicMock()
+    mock_callback = AsyncMock()
+    api_client = OmadaApiClient(
+        session=mock_session,
+        token_update_callback=mock_callback,
+        api_url=mock_config_entry.data[CONF_API_URL],
+        omada_id=mock_config_entry.data[CONF_OMADA_ID],
+        client_id=mock_config_entry.data[CONF_CLIENT_ID],
+        client_secret=mock_config_entry.data[CONF_CLIENT_SECRET],
+        access_token=mock_config_entry.data[CONF_ACCESS_TOKEN],
+        refresh_token=mock_config_entry.data[CONF_REFRESH_TOKEN],
+        token_expires_at=dt.datetime.now(dt.UTC) + dt.timedelta(hours=1),
+    )
+
+    mock_response = AsyncMock()
+    mock_response.status = 200
+    mock_response.json.return_value = {"errorCode": 0}
+
+    mock_patch = mock_session.patch
+    mock_patch.return_value.__aenter__.return_value = mock_response
+    await api_client.rename_client("site_001", "11-22-33-44-55-AA", "Living room TV")
+
+    assert mock_patch.call_args[0][0].endswith(
+        "/sites/site_001/clients/11-22-33-44-55-AA/name"
+    )
+    assert mock_patch.call_args[1]["json"] == {"name": "Living room TV"}
+
+
 async def test_unblock_client(hass: HomeAssistant, mock_config_entry) -> None:
     """Test unblock_client sends POST to correct endpoint."""
     mock_session = MagicMock()
