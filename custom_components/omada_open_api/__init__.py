@@ -45,6 +45,7 @@ from .const import (
     CONF_DISCONNECT_TIMEOUT,
     CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS,
     CONF_ENABLE_GATEWAY_ACL_SWITCHES,
+    CONF_ENABLE_SSID_PASSWORD_SENSORS,
     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
     CONF_ENABLE_VPN_SENSORS,
     CONF_ENABLE_WAN_SPEED_TEST,
@@ -385,6 +386,9 @@ async def _async_create_site_coordinators(
             enable_vpn_status=entry.options.get(CONF_ENABLE_VPN_SENSORS, True),
             enable_radio_utilization=entry.options.get(
                 CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS, True
+            ),
+            enable_ssid_passwords=entry.options.get(
+                CONF_ENABLE_SSID_PASSWORD_SENSORS, False
             ),
         )
 

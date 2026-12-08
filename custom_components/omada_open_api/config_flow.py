@@ -64,6 +64,7 @@ from .const import (
     CONF_ENABLE_DEVICE_DIAGNOSTIC_SENSORS,
     CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS,
     CONF_ENABLE_GATEWAY_ACL_SWITCHES,
+    CONF_ENABLE_SSID_PASSWORD_SENSORS,
     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
     CONF_ENABLE_VPN_SENSORS,
     CONF_ENABLE_WAN_SPEED_TEST,
@@ -1656,7 +1657,7 @@ class OmadaOptionsFlowHandler(_OmadaFlowApiMixin, OptionsFlow):
     async def async_step_site_entity_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle site-level entity toggles (threat heatmap sensors)."""
+        """Handle site-level entity toggles (threat heatmap, SSID passwords)."""
         opts = self.config_entry.options
 
         if user_input is not None:
@@ -1667,6 +1668,9 @@ class OmadaOptionsFlowHandler(_OmadaFlowApiMixin, OptionsFlow):
                     CONF_ENABLE_THREAT_HEATMAP_SENSORS: user_input.get(
                         CONF_ENABLE_THREAT_HEATMAP_SENSORS, True
                     ),
+                    CONF_ENABLE_SSID_PASSWORD_SENSORS: user_input.get(
+                        CONF_ENABLE_SSID_PASSWORD_SENSORS, False
+                    ),
                 },
             )
 
@@ -1675,6 +1679,10 @@ class OmadaOptionsFlowHandler(_OmadaFlowApiMixin, OptionsFlow):
                 vol.Required(
                     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
                     default=opts.get(CONF_ENABLE_THREAT_HEATMAP_SENSORS, True),
+                ): bool,
+                vol.Required(
+                    CONF_ENABLE_SSID_PASSWORD_SENSORS,
+                    default=opts.get(CONF_ENABLE_SSID_PASSWORD_SENSORS, False),
                 ): bool,
             }
         )

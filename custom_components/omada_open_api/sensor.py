@@ -66,6 +66,7 @@ from .gateway_entity import (
 )
 from .migrations import migrate_5g_entity_ids
 from .registry_cleanup import purge_absent_band_entities
+from .ssid_password import setup_ssid_password_sensors
 
 PARALLEL_UPDATES = 0
 
@@ -1474,6 +1475,7 @@ async def async_setup_entry(
     coordinators: dict[str, OmadaSiteCoordinator] = rd.coordinators
 
     _setup_site_sensors(coordinators, async_add_entities)
+    setup_ssid_password_sensors(entry, entry.options, coordinators, async_add_entities)
     _setup_wan_speed_test_sensors(
         rd.wan_speed_test_coordinators, async_add_entities, entry
     )
