@@ -91,6 +91,7 @@ from .registry_cleanup import (
     setup_stale_infra_device_pruning,
 )
 from .services import async_setup_services
+from .ssid_password import async_remove_change_store
 from .types import OmadaConfigEntry, OmadaRuntimeData
 
 if TYPE_CHECKING:
@@ -798,6 +799,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> bo
     # No need to manually remove it
 
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> None:
+    """Delete what the entry stored on disk once it is removed."""
+    await async_remove_change_store(hass, entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> None:
