@@ -33,11 +33,20 @@ on; it is off by default.
   `DEFAULT_SSID_PASSWORD_INTERVAL` (300 s), one request per SSID, and keeps
   the last key when a read fails. With the option off it sends no request.
 - The sensor state is a timestamp: when the SSID name or key last changed.
-  A short SHA-256 fingerprint of name and key is kept in the restore data so
-  a restart is not reported as a change. The key itself is never in the
-  state, never logged and never stored in restore data.
+  The key itself is never in the state and never logged.
 - The key and a Wi-Fi QR payload are attributes listed in
   `_unrecorded_attributes`, so the recorder does not store them.
+- **Rule: the key and anything that contains it stay in memory only.** They
+  must not reach a file in `.storage` or a backup. The sensor is therefore not
+  a restore entity: Home Assistant persists the whole state of a restore
+  entity, attributes included, in `.storage/core.restore_state`, which is part
+  of every backup.
+- To tell a restart from a change, a private store per config entry
+  (`.storage/omada_open_api.ssid_password_changes.<entry_id>`, file mode 0600)
+  keeps per sensor only the change time and a PBKDF2-SHA256 fingerprint of
+  name and key (100,000 rounds, a random salt per store). It is computed in
+  the executor, only when name or key change, and the store is deleted with
+  the config entry.
 
 ## Consequences
 
@@ -47,6 +56,12 @@ on; it is off by default.
   the key. The README says so next to the option.
 - A key change made on the controller shows up within about 5 minutes plus
   one device scan interval.
+- After a restart the sensor shows its stored change time as soon as the first
+  SSID read is done (it is part of the first site refresh); until then it is
+  unavailable.
+- The stored fingerprint is not the key, but whoever holds a copy of the store
+  can test guesses against it; the salt and the PBKDF2 rounds make each guess
+  slow, a long random key stays safe.
 
 ## Alternatives considered
 
@@ -56,3 +71,9 @@ on; it is off by default.
   path and a new platform for read-only data.
 - **Read the key on every device poll:** one extra request per SSID each
   minute for data that rarely changes.
+- **Restore the sensor (`RestoreSensor`) and keep only a fingerprint in the
+  extra restore data:** rejected in review of
+  [#251](https://github.com/bullitt186/ha-omada-open-api/pull/251); the
+  restored state still carries the key and the QR payload as attributes.
+- **No stored fingerprint at all:** every restart would count as a key change
+  and trigger change notifications.
