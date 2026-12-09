@@ -811,6 +811,12 @@
         },
         "config_entry_not_loaded": {
             "message": "Config entry {config_entry_id} is not loaded. Check the integration's status and try again."
+        },
+        "client_rename_failed": {
+            "message": "Failed to rename client {mac}."
+        },
+        "client_site_unknown": {
+            "message": "Client {mac} is not connected and the entry has several sites, so its site is unknown."
         }
     },
     "issues": {
@@ -831,6 +837,56 @@
                 "config_entry_id": {
                     "name": "Config entry ID",
                     "description": "Omada config entry to inspect. If omitted, the first loaded Omada integration is used."
+                }
+            }
+        },
+        "track_clients": {
+            "name": "Track clients",
+            "description": "Adds clients to the tracked clients of an Omada entry, like selecting them in the options. The entry reloads to create their entities.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry ID",
+                    "description": "Omada config entry to change. If omitted, the first loaded Omada integration is used."
+                },
+                "macs": {
+                    "name": "MAC addresses",
+                    "description": "MAC addresses of the clients to track."
+                },
+                "all_connected": {
+                    "name": "All connected clients",
+                    "description": "Also track every client the controller lists as connected now."
+                }
+            }
+        },
+        "untrack_clients": {
+            "name": "Untrack clients",
+            "description": "Removes clients from the tracked clients of an Omada entry and removes their entities. The entry reloads.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry ID",
+                    "description": "Omada config entry to change. If omitted, the first loaded Omada integration is used."
+                },
+                "macs": {
+                    "name": "MAC addresses",
+                    "description": "MAC addresses of the clients to stop tracking."
+                }
+            }
+        },
+        "rename_client": {
+            "name": "Rename client",
+            "description": "Sets the name of a client on the controller. Only the controller's name changes: a name given to the device in Home Assistant keeps precedence, and the integration shows the controller's name after the next poll.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry ID",
+                    "description": "Omada config entry to use. If omitted, the first loaded Omada integration is used."
+                },
+                "mac": {
+                    "name": "MAC address",
+                    "description": "MAC address of the client, in any separator style."
+                },
+                "name": {
+                    "name": "Name",
+                    "description": "New name of the client."
                 }
             }
         }

@@ -842,6 +842,25 @@ class OmadaApiClient:
         _LOGGER.debug("Unblocking client %s", client_mac)
         await self._authenticated_request("post", url)
 
+    async def rename_client(self, site_id: str, client_mac: str, name: str) -> None:
+        """Set the name of a client on the controller.
+
+        Args:
+            site_id: Site ID the client belongs to
+            client_mac: MAC address of the client
+            name: New client name
+
+        Raises:
+            OmadaApiError: If the request fails
+
+        """
+        url = (
+            f"{self._api_url}/openapi/v1/{self._omada_id}"
+            f"/sites/{site_id}/clients/{client_mac}/name"
+        )
+        _LOGGER.debug("Renaming client %s", client_mac)
+        await self._authenticated_request("patch", url, json_data={"name": name})
+
     async def get_firmware_info(self, site_id: str, device_mac: str) -> dict[str, Any]:
         """Get latest firmware information for a device.
 

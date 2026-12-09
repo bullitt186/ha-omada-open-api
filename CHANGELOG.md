@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- New action `omada_open_api.rename_client` sets a client's name on the
+  controller. A name given to the device in Home Assistant keeps precedence
+  ([#246](https://github.com/bullitt186/ha-omada-open-api/issues/246)).
+- New actions `omada_open_api.track_clients` and `omada_open_api.untrack_clients`
+  change the tracked clients without the options flow, for example from an
+  automation, including tracking all currently connected clients. The entry
+  reloads afterwards, as after saving the options
+  ([#245](https://github.com/bullitt186/ha-omada-open-api/issues/245)).
 - Optional per-rule switches can enable and disable gateway ACL rules in both
   profile and custom modes, with a configurable polling interval
   ([#145](https://github.com/bullitt186/ha-omada-open-api/issues/145); thanks
@@ -20,6 +28,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- On controllers that only list online clients (Omada 5.15, using the v1 clients
+  endpoint), blocking a client from Home Assistant no longer makes its *Network
+  access* switch unavailable: the switch remembers the block (also across restarts)
+  and stays off, so the client can be unblocked from Home Assistant again
+  ([#247](https://github.com/bullitt186/ha-omada-open-api/issues/247); thanks
+  @ot316 in [#244](https://github.com/bullitt186/ha-omada-open-api/pull/244)).
 - When turning a gateway ACL rule switch on or off fails, the error now names
   the controller's reason (error code and message) instead of only the rule, in
   the notification and in the Home Assistant log
