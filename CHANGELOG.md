@@ -23,7 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Optional SSID password sensors (Options → Site Entity Settings, off by
   default): one sensor per SSID whose state is the time the SSID name or
   pre-shared key last changed, so an automation can notify you; the key and a
-  Wi-Fi QR payload are attributes that the recorder does not store
+  Wi-Fi QR payload are attributes that are kept in memory only (not in the
+  recorder, the restore state or backups)
   ([#250](https://github.com/bullitt186/ha-omada-open-api/issues/250)).
 
 ### Fixed

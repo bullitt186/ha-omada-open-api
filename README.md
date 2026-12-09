@@ -405,9 +405,12 @@ automation:
         data:
           title: "Guest Wi-Fi password changed"
           message: >-
-            {{ state_attr(trigger.entity_id, 'ssid') }}:
-            {{ state_attr(trigger.entity_id, 'password') }}
+            {{ state_attr(trigger.entity_id, 'ssid') }} got a new password at
+            {{ as_local(as_datetime(trigger.to_state.state)).strftime('%H:%M') }}.
 ```
+
+The message leaves the password out on purpose: a push notification passes
+through an outside service.
 
 ### Disable PoE at Night
 
@@ -584,7 +587,7 @@ from being created.
 | Parameter | Default | Description |
 |---|---|---|
 | **Threat heatmap sensors** | Enabled | Enables/disables the four threat heatmap sensors (hourly/daily/weekly/monthly) per site. Disable if your controller doesn't support the Omada Threat Management endpoint. |
-| **SSID password sensors** | Disabled | Creates one diagnostic sensor per SSID on the site device. Its state is the time the SSID name or pre-shared key last changed (kept across restarts), so an automation can notify on a change. Attributes: `ssid`, `password`, `wifi_qr` (a `WIFI:T:WPA;S:…;P:…;;` payload for a QR-code card), `security`, `guest`, `hidden`, `wlan_name`. The key is read from the SSID detail endpoint every 5 minutes, one request per SSID. `password` and `wifi_qr` are not written to the recorder, but they are in the state machine, so every Home Assistant user who can see the entity can read the key. Open networks have no `password`. |
+| **SSID password sensors** | Disabled | Creates one diagnostic sensor per SSID on the site device. Its state is the time the SSID name or pre-shared key last changed (kept across restarts), so an automation can notify on a change. Attributes: `ssid`, `password`, `wifi_qr` (a `WIFI:T:WPA;S:…;P:…;;` payload for a QR-code card), `security`, `guest`, `hidden`, `wlan_name`. The key is read from the SSID detail endpoint every 5 minutes, one request per SSID. The key and the QR payload are held in memory only: they are not written to the recorder, to the restore state (`.storage/core.restore_state`) or into backups; to tell a restart from a change, only the change time and a salted hash of name and key are stored. They are in the state machine, though, so every Home Assistant user who can see the entity can read the key. Open networks have no `password`. |
 
 ### Gateway Entity Settings
 
