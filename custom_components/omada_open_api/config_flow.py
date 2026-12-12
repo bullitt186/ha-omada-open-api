@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 from typing import TYPE_CHECKING, Any
@@ -145,6 +146,10 @@ def _classify_connection_error(err: aiohttp.ClientError) -> str:
 # instead of the generic "check your credentials" invalid_auth string.
 _CONTROLLER_ID_NOT_FOUND_ERROR_CODE = -7131
 
+# Seconds the flows wait for a site's full client list, which the controller
+# keeps for every device ever seen, before offering online clients only.
+CLIENT_LIST_TIMEOUT = 30
+
 
 def _api_error_key(err: OmadaApiError) -> str:
     """Map an API or authentication error to the most specific form error key.
@@ -266,8 +271,9 @@ class _OmadaFlowApiMixin:
         """Fetch every known client of a site, online and offline.
 
         scope=0 is intentional: the flows must offer offline clients too so
-        the user can choose which ones to track. Polling coordinators use
-        scope=1 (online only) to avoid controller-side wifiMode warnings.
+        the user can choose which ones to track. A site with a long client
+        history can take minutes to list, longer than the frontend waits, so
+        after CLIENT_LIST_TIMEOUT seconds only the online clients are read.
 
         Returns:
             List of client dictionaries, or an empty list if the controller
@@ -278,7 +284,17 @@ class _OmadaFlowApiMixin:
 
         """
         try:
-            return await self._client.get_all_clients(site_id, scope=0)
+            try:
+                async with asyncio.timeout(CLIENT_LIST_TIMEOUT):
+                    return await self._client.get_all_clients(site_id, scope=0)
+            except TimeoutError:
+                _LOGGER.warning(
+                    "Listing all clients of site %s took longer than %s seconds; "
+                    "offering online clients only",
+                    site_id,
+                    CLIENT_LIST_TIMEOUT,
+                )
+            return await self._client.get_all_clients(site_id, scope=1)
         except OmadaApiError as err:
             if err.http_status != 404:
                 raise

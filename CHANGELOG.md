@@ -23,6 +23,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Setup and the client selection in the options no longer hang on sites with a
+  very long client history (thousands of past guests): when the controller needs
+  more than 30 seconds to list all clients, only the online clients are offered
+  ([#256](https://github.com/bullitt186/ha-omada-open-api/issues/256), thanks to
+  @MatthewDriver for the report and measurements).
 - On controllers that only list online clients (Omada 5.15, using the v1 clients
   endpoint), blocking a client from Home Assistant no longer makes its *Network
   access* switch unavailable: the switch remembers the block (also across restarts)
