@@ -117,6 +117,14 @@ class OmadaApiClient:
         """Return the API URL."""
         return self._api_url
 
+    @property
+    def uses_v1_clients(self) -> bool:
+        """Return True once the controller is read through the v1 clients endpoint.
+
+        That endpoint lists online clients only, without their block state.
+        """
+        return self._use_v1_clients
+
     async def _authenticated_request(
         self,
         method: str,
@@ -430,6 +438,39 @@ class OmadaApiClient:
             return await self.get_clients(
                 site_id, page=page, page_size=page_size, scope=scope
             )
+
+        return await self._collect_pages(fetch_page, page_size)
+
+    async def get_known_clients(
+        self, site_id: str, page_size: int = 1000
+    ) -> list[dict[str, Any]]:
+        """Get every known client of a site, following all result pages.
+
+        Uses "Get known clients list" (``insight/clients``), whose rows
+        (``KnownClientVO``) include offline clients and carry ``mac``,
+        ``name``, ``block`` and ``lastSeen``. The operation has no block
+        filter, so callers pick blocked rows by their ``block`` field.
+
+        Args:
+            site_id: Site ID to get known clients for
+            page_size: Number of clients per page (1-1000)
+
+        Returns:
+            List of known client rows
+
+        Raises:
+            OmadaApiError: If a page request fails
+
+        """
+        url = (
+            f"{self._api_url}/openapi/v1/{self._omada_id}"
+            f"/sites/{site_id}/insight/clients"
+        )
+
+        async def fetch_page(page: int) -> dict[str, Any]:
+            params = {"page": page, "pageSize": page_size}
+            result = await self._authenticated_request("get", url, params=params)
+            return result["result"]  # type: ignore[no-any-return]
 
         return await self._collect_pages(fetch_page, page_size)
 

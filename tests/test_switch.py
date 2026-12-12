@@ -487,6 +487,7 @@ def _build_client_coordinator(
         selected_client_macs=[WIRELESS_MAC, WIRED_MAC],
     )
     coordinator.data = clients or {}
+    coordinator.api_client.uses_v1_clients = False
     coordinator.api_client.block_client = AsyncMock()
     coordinator.api_client.unblock_client = AsyncMock()
     return coordinator
