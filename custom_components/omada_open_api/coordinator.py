@@ -20,6 +20,7 @@ from .const import (
     DEFAULT_DEVICE_SCAN_INTERVAL,
     DEFAULT_FIRMWARE_CHECK_INTERVAL,
     DEFAULT_RADIO_UTIL_INTERVAL,
+    DEFAULT_SSID_PASSWORD_INTERVAL,
     DEFAULT_STATS_SCAN_INTERVAL,
     DOMAIN,
     SCAN_INTERVAL,
@@ -78,6 +79,7 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         enable_vpn_status: bool = True,
         enable_radio_utilization: bool = True,
         entry_site_id: str | None = None,
+        enable_ssid_passwords: bool = False,
     ) -> None:
         """Initialize the coordinator.
 
@@ -93,6 +95,8 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             entry_site_id: Site ID stored in the config entry, used for unique
                 IDs and the site device; differs from site_id only when the
                 Fusion fallback replaced a changed site ID (defaults to site_id)
+            enable_ssid_passwords: Whether to read each SSID's pre-shared key
+                (one SSID detail request per SSID every 5 minutes)
 
         """
         super().__init__(
@@ -108,6 +112,10 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._partial_log = PartialFailureLog(site_name)
         self._enable_vpn_status = enable_vpn_status
         self._enable_radio_utilization = enable_radio_utilization
+        self._enable_ssid_passwords = enable_ssid_passwords
+        # SSID pre-shared keys, keyed by ssidId; the list endpoint omits them.
+        self._ssid_passwords: dict[str, dict[str, Any]] = {}
+        self._last_ssid_password_check: dt.datetime | None = None
         # Distinguish a successful empty client poll from a failed optional call.
         self._clients_fetch_ok = True
         self._unsupported_vpn_types: set[str] = set()
@@ -261,6 +269,7 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "poe_budget": poe_budget,
                 "poe_ports": poe_ports,
                 "ssids": ssids,
+                "ssid_passwords": await self._maybe_refresh_ssid_passwords(ssids),
                 "ap_ssid_overrides": ap_ssid_overrides,
                 "wan_status": await self._fetch_wan_status(devices),
                 "vpn_status": (
@@ -353,6 +362,61 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "Upgrade cooldown finished in site %s — restoring normal polling",
                     self.site_name,
                 )
+
+    async def _maybe_refresh_ssid_passwords(
+        self, ssids: list[dict[str, Any]]
+    ) -> dict[str, dict[str, Any]]:
+        """Return SSID pre-shared keys, re-read every DEFAULT_SSID_PASSWORD_INTERVAL.
+
+        The SSID list endpoint never includes the key, so each SSID's detail
+        endpoint is read. Off unless enabled in the options. A failed read
+        keeps the last known value; SSIDs that disappeared are dropped.
+        """
+        if not self._enable_ssid_passwords:
+            return {}
+        now = dt_util.utcnow()
+        if (
+            self._last_ssid_password_check is not None
+            and (now - self._last_ssid_password_check).total_seconds()
+            < DEFAULT_SSID_PASSWORD_INTERVAL
+        ):
+            return self._ssid_passwords
+
+        current: dict[str, dict[str, Any]] = {}
+        for ssid in ssids:
+            ssid_id = ssid.get("ssidId")
+            wlan_id = ssid.get("wlanId")
+            if not ssid_id or not wlan_id:
+                continue
+            try:
+                detail = await self.api_client.get_ssid_detail(
+                    self.site_id, wlan_id, ssid_id
+                )
+                self._partial_log.ok("SSID passwords")
+            except (OmadaApiError, TimeoutError) as err:
+                self._partial_log.failed(
+                    "SSID passwords",
+                    "Failed to read SSID passwords for site %s: %s",
+                    self.site_name,
+                    err,
+                )
+                if ssid_id in self._ssid_passwords:
+                    current[ssid_id] = self._ssid_passwords[ssid_id]
+                continue
+            psk = detail.get("pskSetting") or {}
+            current[ssid_id] = {
+                "ssid": detail.get("name") or ssid.get("ssidName"),
+                "password": psk.get("securityKey") or None,
+                "security": detail.get("security"),
+                "hidden": detail.get("broadcast") is False,
+                "guest": bool(detail.get("guestNetEnable")),
+                "wlan_id": wlan_id,
+                "wlan_name": ssid.get("wlanName"),
+            }
+
+        self._ssid_passwords = current
+        self._last_ssid_password_check = now
+        return current
 
     async def _maybe_refresh_firmware_info(
         self,

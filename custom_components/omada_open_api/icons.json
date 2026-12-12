@@ -276,6 +276,9 @@
             },
             "threat_heatmap_monthly": {
                 "default": "mdi:map-marker-radius"
+            },
+            "ssid_password": {
+                "default": "mdi:wifi-lock"
             }
         },
         "binary_sensor": {
