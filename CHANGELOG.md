@@ -35,7 +35,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   unblocked from Home Assistant, and an unblock made in the Omada app while the
   client is offline now shows in Home Assistant. Controllers with the v2 clients
   endpoint make no extra request
-  ([#247](https://github.com/bullitt186/ha-omada-open-api/issues/247)).
+  ([#247](https://github.com/bullitt186/ha-omada-open-api/issues/247); thanks
+  @ot316 in [#264](https://github.com/bullitt186/ha-omada-open-api/pull/264)).
 - When turning a gateway ACL rule switch on or off fails, the error now names
   the controller's reason (error code and message) instead of only the rule, in
   the notification and in the Home Assistant log
