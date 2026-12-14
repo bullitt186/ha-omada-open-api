@@ -594,6 +594,42 @@
             },
             "wan_speed_test_last_test": {
                 "name": "{port_name} speed test last test"
+            },
+            "radio_channel_2g": {
+                "name": "Channel 2.4 GHz"
+            },
+            "radio_bandwidth_2g": {
+                "name": "Channel width 2.4 GHz"
+            },
+            "radio_tx_power_2g": {
+                "name": "TX power 2.4 GHz"
+            },
+            "radio_channel_5g": {
+                "name": "Channel 5 GHz"
+            },
+            "radio_bandwidth_5g": {
+                "name": "Channel width 5 GHz"
+            },
+            "radio_tx_power_5g": {
+                "name": "TX power 5 GHz"
+            },
+            "radio_channel_5g2": {
+                "name": "Channel 5 GHz-2"
+            },
+            "radio_bandwidth_5g2": {
+                "name": "Channel width 5 GHz-2"
+            },
+            "radio_tx_power_5g2": {
+                "name": "TX power 5 GHz-2"
+            },
+            "radio_channel_6g": {
+                "name": "Channel 6 GHz"
+            },
+            "radio_bandwidth_6g": {
+                "name": "Channel width 6 GHz"
+            },
+            "radio_tx_power_6g": {
+                "name": "TX power 6 GHz"
             }
         },
         "binary_sensor": {

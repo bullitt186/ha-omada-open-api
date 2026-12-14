@@ -651,6 +651,13 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         cached_values[f"radio_busy_util_{suffix}"] = band.get(
                             "busyUtil"
                         )
+                        cached_values[f"radio_channel_{suffix}"] = band.get(
+                            "actualChannel"
+                        )
+                        cached_values[f"radio_bandwidth_{suffix}"] = band.get(
+                            "bandWidth"
+                        )
+                        cached_values[f"radio_tx_power_{suffix}"] = band.get("txPower")
 
                 if cached_values:
                     self._radio_util_cache[ap_mac] = cached_values

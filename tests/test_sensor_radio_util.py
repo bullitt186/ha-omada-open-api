@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory
+import pytest
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
 from custom_components.omada_open_api.coordinator import OmadaSiteCoordinator
 from custom_components.omada_open_api.devices import process_device
 from custom_components.omada_open_api.sensor import (
+    AP_BAND_RADIO_INFO_SENSORS,
     AP_BAND_RADIO_UTIL_SENSORS,
     OmadaDeviceSensor,
 )
@@ -60,7 +62,9 @@ def _make_sensor(
         "site_name": TEST_SITE_NAME,
     }
     description = next(
-        d for d in AP_BAND_RADIO_UTIL_SENSORS if d.key == description_key
+        d
+        for d in (*AP_BAND_RADIO_UTIL_SENSORS, *AP_BAND_RADIO_INFO_SENSORS)
+        if d.key == description_key
     )
     return OmadaDeviceSensor(
         coordinator=coordinator,
@@ -241,3 +245,68 @@ async def test_sensor_unavailable_on_coordinator_failure(hass: HomeAssistant) ->
     sensor = _make_sensor(hass, _full_radio_data(), "radio_tx_util_2g")
     sensor.coordinator.last_update_success = False
     assert sensor.available is False
+
+
+# ---------------------------------------------------------------------------
+# Channel, width and TX power sensors (values from SAMPLE_RADIO_RESPONSE shape)
+# ---------------------------------------------------------------------------
+
+_INFO_EXPECTED = {
+    "2g": ("6", "20MHz", 20),
+    "5g": ("36", "80MHz", 23),
+    "5g2": ("149", "80MHz", 23),
+    "6g": ("37", "160MHz", 25),
+}
+
+
+def _info_data() -> dict:
+    """Return AP device data with channel, width and TX power per band."""
+    data = process_device(SAMPLE_DEVICE_AP)
+    for sfx, (channel, width, power) in _INFO_EXPECTED.items():
+        data[f"radio_channel_{sfx}"] = channel
+        data[f"radio_bandwidth_{sfx}"] = width
+        data[f"radio_tx_power_{sfx}"] = power
+    return data
+
+
+def test_info_tuple_has_12_diagnostic_disabled_entries() -> None:
+    """Test 4 bands x 3 fields, diagnostic and disabled by default."""
+    assert len(AP_BAND_RADIO_INFO_SENSORS) == 12
+    for desc in AP_BAND_RADIO_INFO_SENSORS:
+        assert desc.translation_key == desc.key
+        assert desc.entity_category == EntityCategory.DIAGNOSTIC
+        assert desc.entity_registry_enabled_default is False
+
+
+def test_tx_power_unit_and_state_class() -> None:
+    """Test TX power is a dBm measurement and channel/width are plain text."""
+    for desc in AP_BAND_RADIO_INFO_SENSORS:
+        if "tx_power" in desc.key:
+            assert desc.native_unit_of_measurement == "dBm"
+            assert desc.state_class == SensorStateClass.MEASUREMENT
+        else:
+            assert desc.native_unit_of_measurement is None
+            assert desc.state_class is None
+
+
+@pytest.mark.parametrize("suffix", list(_INFO_EXPECTED))
+async def test_info_sensor_values(hass: HomeAssistant, suffix: str) -> None:
+    """Test channel, width and TX power states per band."""
+    channel, width, power = _INFO_EXPECTED[suffix]
+    data = _info_data()
+    assert _make_sensor(hass, data, f"radio_channel_{suffix}").native_value == channel
+    assert _make_sensor(hass, data, f"radio_bandwidth_{suffix}").native_value == width
+    tx = _make_sensor(hass, data, f"radio_tx_power_{suffix}")
+    assert tx.native_value == power
+    assert tx.available is True
+
+
+@pytest.mark.parametrize("field", ["channel", "bandwidth", "tx_power"])
+async def test_info_sensor_unavailable_when_band_absent(
+    hass: HomeAssistant, field: str
+) -> None:
+    """Test sensors are unavailable when the band has no data."""
+    data = process_device(SAMPLE_DEVICE_AP)
+    assert _make_sensor(hass, data, f"radio_{field}_5g2").available is False
+    data[f"radio_{field}_5g2"] = None
+    assert _make_sensor(hass, data, f"radio_{field}_5g2").available is False
