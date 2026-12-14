@@ -1290,6 +1290,68 @@ async def test_client_coordinator_poll_keeps_offline_client_as_offline(
     assert "99-99-99-99-99-99" not in coordinator.data
 
 
+async def test_client_coordinator_poll_unblocked_offline_client_is_not_blocked(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """A blocked client unblocked while offline is no longer blocked.
+
+    On v2 the blocked list (scope 3) is authoritative: a tracked client in
+    neither list is not blocked, whatever it was before.
+    """
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    blocked = {**SAMPLE_CLIENT_WIRELESS, "blocked": True, "active": False}
+    rows: dict[int, list[dict[str, Any]]] = {0: [blocked], 3: [blocked]}
+    mock_api_client.get_clients = _clients_by_scope(rows)
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac],
+    )
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    assert coordinator.data[mac]["blocked"] is True
+
+    rows[3] = []
+    await coordinator.async_refresh()
+
+    assert coordinator.data[mac]["blocked"] is False
+
+
+async def test_client_coordinator_v1_offline_client_stays_absent(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """On v1 an offline client is absent, so the block switch logic decides.
+
+    The v1 endpoint lists online clients only; carrying a client over with a
+    stale ``blocked`` would bypass the remembered block (#244) and the
+    known-clients block list (#264).
+    """
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    mock_api_client.uses_v1_clients = True
+    mock_api_client.get_known_clients = AsyncMock(return_value=[])
+    rows: dict[int, list[dict[str, Any]]] = {
+        0: [SAMPLE_CLIENT_WIRELESS],
+        1: [SAMPLE_CLIENT_WIRELESS],
+    }
+    mock_api_client.get_clients = _clients_by_scope(rows)
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac],
+    )
+    await coordinator.async_refresh()
+    assert mac in coordinator.data
+
+    rows[1] = []
+    await coordinator.async_refresh()
+
+    assert mac not in coordinator.data
+
+
 def _two_page_clients(last_client: dict[str, Any]) -> AsyncMock:
     """Return a get_clients mock listing 1,001 clients over two pages.
 

@@ -1387,11 +1387,18 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if processed.get("active"):
                         self.last_seen[mac] = now
 
-            # A tracked client in neither list went offline: keep its last
-            # known data, marked inactive, as the full list used to show it.
-            for mac, last in (self.data or {}).items():
-                if mac not in clients_by_mac and mac in self.selected_client_macs:
-                    clients_by_mac[mac] = {**last, "active": False}
+            # A tracked client in neither list went offline and is not
+            # blocked (scope 3 is authoritative): keep its last known data.
+            # Not on v1, which lists online clients only; there the block
+            # switch decides from the known-clients list or its memory.
+            if not self.api_client.uses_v1_clients:
+                for mac, last in (self.data or {}).items():
+                    if mac not in clients_by_mac and mac in self.selected_client_macs:
+                        clients_by_mac[mac] = {
+                            **last,
+                            "active": False,
+                            "blocked": False,
+                        }
 
             _LOGGER.debug(
                 "Fetched %d/%d selected clients from site %s",
