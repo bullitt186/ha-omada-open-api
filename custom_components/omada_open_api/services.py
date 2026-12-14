@@ -10,13 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
-
-# Newer Home Assistant releases type service schemas with probatio; older ones
-# within the hacs.json minimum ship only voluptuous.
-try:
-    import probatio as vol
-except ImportError:
-    import voluptuous as vol  # type: ignore[no-redef]
+import probatio as vol
 
 from .api import OmadaApiError
 from .clients import normalize_client_mac
