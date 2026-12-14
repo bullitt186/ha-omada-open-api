@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- Per-band sensors for the actual channel, channel width and TX power (dBm) of
+  each access point radio, disabled by default and controlled by the *Radio
+  utilization sensors* option; no additional controller requests
+  ([#255](https://github.com/bullitt186/ha-omada-open-api/issues/255)).
 - New action `omada_open_api.rename_client` sets a client's name on the
   controller. A name given to the device in Home Assistant keeps precedence
   ([#246](https://github.com/bullitt186/ha-omada-open-api/issues/246)).

@@ -397,3 +397,27 @@ async def test_band_without_actual_channel_key_is_merged(hass: HomeAssistant) ->
 
     assert devices[AP_MAC]["radio_tx_util_2g"] == 10
     assert devices[AP_MAC]["radio_busy_util_2g"] == 12
+
+
+async def test_merge_radio_channel_width_and_tx_power(hass: HomeAssistant) -> None:
+    """Test actualChannel, bandWidth and txPower are merged per band as given."""
+    api_client = MagicMock()
+    api_client.get_ap_radios = AsyncMock(return_value=SAMPLE_RADIO_RESPONSE)
+    coordinator = _make_coordinator(hass, api_client)
+    devices = _ap_devices(AP_MAC)
+
+    await coordinator._merge_ap_radio_utilization(devices)
+
+    for suffix, band in (
+        ("2g", "wp2g"),
+        ("5g", "wp5g"),
+        ("5g2", "wp5g2"),
+        ("6g", "wp6g"),
+    ):
+        expected = SAMPLE_RADIO_RESPONSE[band]
+        assert devices[AP_MAC][f"radio_channel_{suffix}"] == expected["actualChannel"]
+        assert devices[AP_MAC][f"radio_bandwidth_{suffix}"] == expected["bandWidth"]
+        assert devices[AP_MAC][f"radio_tx_power_{suffix}"] == expected["txPower"]
+    assert devices[AP_MAC]["radio_channel_2g"] == "6"
+    assert devices[AP_MAC]["radio_bandwidth_6g"] == "160MHz"
+    assert devices[AP_MAC]["radio_tx_power_5g"] == 23

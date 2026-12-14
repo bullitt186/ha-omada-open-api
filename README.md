@@ -211,6 +211,7 @@ combination.
 | Sensor | `sensor.office_ap_uptime`, `sensor.office_ap_cpu_utilization`, `sensor.office_ap_memory_utilization` | Device diagnostics, including type, tag, detail status, IP/IPv6, uplink, link speed, and temperature when available |
 | Sensor | `sensor.office_ap_daily_download`, `sensor.office_ap_daily_upload` | Daily device traffic totals; APs also expose live RX/TX activity (when the controller refreshes its counters less often than the integration polls, the last rate is held for three polls, and at least 5 minutes, instead of dropping to 0) |
 | Sensor | `sensor.office_ap_clients_2_4_ghz`, `sensor.office_ap_tx_utilization_2_4_ghz` | Per-band client counts and TX/RX/interference/busy utilization for supported 2.4, 5, 5-2, and 6 GHz radios; utilization entities are disabled by default |
+| Sensor | `sensor.office_ap_channel_5_ghz`, `sensor.office_ap_channel_width_5_ghz`, `sensor.office_ap_tx_power_5_ghz` | Actual channel, channel width (as the controller reports it, e.g. `80MHz`) and TX power in dBm per supported radio; disabled by default |
 | Sensor | `sensor.main_switch_poe_power_used`, `sensor.main_switch_port_3_poe_power` | PoE budget, used, remaining, and per-port power |
 | Binary Sensor | `binary_sensor.office_ap_status` | Online/offline connectivity |
 | Device Tracker | `device_tracker.office_ap` | Infrastructure-device presence |
@@ -538,9 +539,9 @@ from being created.
 | **Daily bandwidth sensors** | Device download/upload totals |
 | **Client count sensors** | Per-device total, wired, wireless, guest, and per-band counts where supported |
 | **Diagnostic sensors** | CPU, memory, uptime, IP, firmware, topology, temperature, and similar diagnostics |
-| **Radio utilization sensors** | AP TX, RX, interference, and channel-busy sensors per supported band |
+| **Radio utilization sensors** | AP TX, RX, interference, channel-busy, channel, channel-width and TX-power sensors per supported band |
 
-Disabling **Radio utilization sensors** also skips the per-AP utilization query
+Disabling **Radio utilization sensors** also skips the per-AP radio query
 that only these sensors use (one request per access point every 5 minutes); the
 AP activity rate sensors keep reading their traffic counters. Entities created
 before a category was disabled stay in the entity registry as unavailable, so

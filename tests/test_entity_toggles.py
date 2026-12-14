@@ -487,6 +487,9 @@ _RADIO_UTIL_UIDS = (
     f"{_AP_MAC}_radio_rx_util_2g",
     f"{_AP_MAC}_radio_inter_util_2g",
     f"{_AP_MAC}_radio_busy_util_5g",
+    f"{_AP_MAC}_radio_channel_2g",
+    f"{_AP_MAC}_radio_bandwidth_5g",
+    f"{_AP_MAC}_radio_tx_power_5g",
 )
 
 
@@ -498,7 +501,14 @@ def _build_ap_api() -> AsyncMock:
             {"mac": _AP_MAC, "clientNum": 12, "clientNum2g": 5, "clientNum5g": 7}
         ]
     )
-    band = {"actualChannel": "36", "txUtil": 10, "rxUtil": 20, "interUtil": 5}
+    band = {
+        "actualChannel": "36",
+        "bandWidth": "80MHz",
+        "txPower": 23,
+        "txUtil": 10,
+        "rxUtil": 20,
+        "interUtil": 5,
+    }
     mock.get_ap_radios = AsyncMock(
         return_value={
             "wp2g": {**band, "busyUtil": 35},
@@ -688,6 +698,10 @@ _CLIENT_COUNT_KEYS = {
 _RADIO_UTIL_KEYS = {
     f"radio_{kind}_util_{band}"
     for kind in ("tx", "rx", "inter", "busy")
+    for band in ("2g", "5g", "5g2", "6g")
+} | {
+    f"radio_{field}_{band}"
+    for field in ("channel", "bandwidth", "tx_power")
     for band in ("2g", "5g", "5g2", "6g")
 }
 
