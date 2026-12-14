@@ -1194,6 +1194,164 @@ async def test_client_coordinator_uses_scope_all(
     )
 
 
+def _clients_by_scope(rows_by_scope: dict[int, list[dict[str, Any]]]) -> AsyncMock:
+    """Return a get_clients mock answering each Omada scope with its own rows."""
+
+    async def get_clients(
+        site_id: str, page: int = 1, page_size: int = 100, scope: int = 1
+    ) -> dict[str, Any]:
+        rows = rows_by_scope.get(scope, [])
+        return {"data": rows, "totalRows": len(rows), "currentPage": page}
+
+    return AsyncMock(side_effect=get_clients)
+
+
+def _scopes(mock_api_client: MagicMock) -> list[int]:
+    return [c.kwargs["scope"] for c in mock_api_client.get_clients.await_args_list]
+
+
+async def test_client_coordinator_polls_online_and_blocked_not_history(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """After the first refresh a poll reads scope 1 (online) and 3 (blocked).
+
+    Scope 0 lists the whole client history of the site, 17 s per page on a
+    site with 14,042 known clients (GH #263).
+    """
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    mock_api_client.get_clients = _clients_by_scope({1: [SAMPLE_CLIENT_WIRELESS]})
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac],
+    )
+
+    await coordinator.async_refresh()
+    mock_api_client.get_clients.reset_mock()
+    await coordinator.async_refresh()
+
+    assert _scopes(mock_api_client) == [1, 3]
+    assert coordinator.data[mac]["active"] is True
+
+
+async def test_client_coordinator_poll_keeps_blocked_client(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """A blocked client (scope 3) stays in the data on every poll (GH #4)."""
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    blocked = {**SAMPLE_CLIENT_WIRELESS, "blocked": True, "active": False}
+    rows: dict[int, list[dict[str, Any]]] = {0: [SAMPLE_CLIENT_WIRELESS], 1: []}
+    mock_api_client.get_clients = _clients_by_scope(rows)
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac],
+    )
+    await coordinator.async_refresh()
+    assert coordinator.data[mac]["blocked"] is False
+
+    rows[3] = [blocked]
+    await coordinator.async_refresh()
+
+    assert coordinator.data[mac]["blocked"] is True
+    assert coordinator.data[mac]["active"] is False
+
+
+async def test_client_coordinator_poll_keeps_offline_client_as_offline(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """A tracked client missing from scope 1 and 3 stays, marked inactive."""
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    rows: dict[int, list[dict[str, Any]]] = {
+        0: [SAMPLE_CLIENT_WIRELESS],
+        1: [SAMPLE_CLIENT_WIRELESS],
+    }
+    mock_api_client.get_clients = _clients_by_scope(rows)
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac, "99-99-99-99-99-99"],
+    )
+    await coordinator.async_refresh()
+    assert coordinator.data[mac]["active"] is True
+
+    rows[1] = []
+    await coordinator.async_refresh()
+
+    assert coordinator.data[mac]["active"] is False
+    assert coordinator.data[mac]["ip"] == SAMPLE_CLIENT_WIRELESS["ip"]
+    # A client the controller never listed is not invented.
+    assert "99-99-99-99-99-99" not in coordinator.data
+
+
+async def test_client_coordinator_poll_unblocked_offline_client_is_not_blocked(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """A blocked client unblocked while offline is no longer blocked.
+
+    On v2 the blocked list (scope 3) is authoritative: a tracked client in
+    neither list is not blocked, whatever it was before.
+    """
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    blocked = {**SAMPLE_CLIENT_WIRELESS, "blocked": True, "active": False}
+    rows: dict[int, list[dict[str, Any]]] = {0: [blocked], 3: [blocked]}
+    mock_api_client.get_clients = _clients_by_scope(rows)
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac],
+    )
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    assert coordinator.data[mac]["blocked"] is True
+
+    rows[3] = []
+    await coordinator.async_refresh()
+
+    assert coordinator.data[mac]["blocked"] is False
+
+
+async def test_client_coordinator_v1_offline_client_stays_absent(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """On v1 an offline client is absent, so the block switch logic decides.
+
+    The v1 endpoint lists online clients only; carrying a client over with a
+    stale ``blocked`` would bypass the remembered block (#244) and the
+    known-clients block list (#264).
+    """
+    mac = SAMPLE_CLIENT_WIRELESS["mac"]
+    mock_api_client.uses_v1_clients = True
+    mock_api_client.get_known_clients = AsyncMock(return_value=[])
+    rows: dict[int, list[dict[str, Any]]] = {
+        0: [SAMPLE_CLIENT_WIRELESS],
+        1: [SAMPLE_CLIENT_WIRELESS],
+    }
+    mock_api_client.get_clients = _clients_by_scope(rows)
+    coordinator = OmadaClientCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+        selected_client_macs=[mac],
+    )
+    await coordinator.async_refresh()
+    assert mac in coordinator.data
+
+    rows[1] = []
+    await coordinator.async_refresh()
+
+    assert mac not in coordinator.data
+
+
 def _two_page_clients(last_client: dict[str, Any]) -> AsyncMock:
     """Return a get_clients mock listing 1,001 clients over two pages.
 

@@ -1343,6 +1343,8 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Last-seen timestamps for each tracked client (used for grace period).
         # Public so device_tracker.py can read without pylint protected-access.
         self.last_seen: dict[str, dt.datetime] = {}
+        # True once the full client list (scope 0) has been read.
+        self._history_read = False
 
         # Normalized MACs of the site's blocked known clients on the last poll,
         # read only on controllers with the v1 clients endpoint. None when the
@@ -1363,11 +1365,22 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
         try:
-            # Fetch all clients (scope=0) so blocked/offline clients remain
-            # available for control (e.g. unblocking via switch entity).
-            all_clients = await self.api_client.get_all_clients(
-                self.site_id, scope=0, page_size=1000
-            )
+            if not self._history_read:
+                # First refresh: scope 0 lists every known client once, so
+                # offline and blocked tracked clients start with their data.
+                all_clients = await self.api_client.get_all_clients(
+                    self.site_id, scope=0, page_size=1000
+                )
+                self._history_read = True
+            else:
+                # Later polls skip the site's client history (scope 0 took
+                # 17 s a page on 14,042 known clients, GH #263): online (1)
+                # plus blocked (3), so a blocked client stays controllable.
+                all_clients = await self.api_client.get_all_clients(
+                    self.site_id, scope=1, page_size=1000
+                ) + await self.api_client.get_all_clients(
+                    self.site_id, scope=3, page_size=1000
+                )
 
             # Filter to only the selected clients and index by MAC
             clients_by_mac: dict[str, Any] = {}
@@ -1380,6 +1393,19 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     # Stamp last_seen for active clients
                     if processed.get("active"):
                         self.last_seen[mac] = now
+
+            # A tracked client in neither list went offline and is not
+            # blocked (scope 3 is authoritative): keep its last known data.
+            # Not on v1, which lists online clients only; there the block
+            # switch decides from the known-clients list or its memory.
+            if not self.api_client.uses_v1_clients:
+                for mac, last in (self.data or {}).items():
+                    if mac not in clients_by_mac and mac in self.selected_client_macs:
+                        clients_by_mac[mac] = {
+                            **last,
+                            "active": False,
+                            "blocked": False,
+                        }
 
             _LOGGER.debug(
                 "Fetched %d/%d selected clients from site %s",

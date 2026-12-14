@@ -178,3 +178,15 @@ async def test_flow_offers_online_clients_when_full_list_is_too_slow(
         "Listing all clients of site site-id took longer than 0.01 seconds; "
         "offering online clients only"
     ) in caplog.text
+
+
+async def test_get_clients_v1_has_no_blocked_list() -> None:
+    """v1 lists online clients only, so a blocked-scope read sends no request."""
+    client = _api_client([])
+    client._use_v1_clients = True
+
+    result = await client.get_clients("site-id", scope=3)
+
+    assert result["data"] == []
+    assert result["totalRows"] == 0
+    client._authenticated_request.assert_not_awaited()

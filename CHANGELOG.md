@@ -32,6 +32,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   more than 30 seconds to list all clients, only the online clients are offered
   ([#256](https://github.com/bullitt186/ha-omada-open-api/issues/256), thanks to
   @MatthewDriver for the report and measurements).
+- Client polling no longer reads the whole client history of the site every
+  30 seconds. After the first refresh, a poll reads the online and the blocked
+  clients only; a tracked client that went offline keeps its last known data,
+  shown as offline. On a site with 14,042 known clients one page of the full
+  list took 17 s, against 7.1 s for the online list of 54 clients
+  ([#263](https://github.com/bullitt186/ha-omada-open-api/issues/263)).
 - On controllers that only list online clients (Omada 5.15, using the v1 clients
   endpoint), blocking a client from Home Assistant no longer makes its *Network
   access* switch unavailable: the switch remembers the block (also across restarts)
