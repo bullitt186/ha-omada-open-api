@@ -76,6 +76,10 @@ LAN, so prefer one of these free alternatives when possible:
 
 Transient API failures raise `UpdateFailed`, which triggers Home Assistant's automatic back-off and retry — a brief "Unavailable" during a controller hiccup is expected and should self-resolve.
 
+## Slow Setup or Polling on a Site With Many Known Clients
+
+The controller keeps every client it has seen, and listing all of them is slow: on one controller with 14,042 known clients a single page of 1,000 took 17 seconds ([#263](https://github.com/bullitt186/ha-omada-open-api/issues/263)). The integration reads that full list at setup and in the client picker of the options flow, so these can be slow or time out on such a site. Regular polling reads only online and blocked clients. As a workaround, lower the retention in the controller under **History Data Retention → Connected Client**, for example to one month; a guest network with many short visits then keeps far fewer known clients.
+
 ## PoE Switching Fails With `-1001`
 
 Some controller and switch combinations reject the Open API's dedicated PoE

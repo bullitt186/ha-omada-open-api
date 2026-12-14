@@ -384,6 +384,9 @@ class OmadaApiClient:
 
         """
         if self._use_v1_clients:
+            if scope == 3:
+                # The v1 endpoint lists online clients only, never blocked ones.
+                return {"data": [], "totalRows": 0, "currentPage": page}
             return await self._get_clients_v1(site_id, page, page_size)
 
         try:
