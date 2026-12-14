@@ -276,6 +276,42 @@
             },
             "threat_heatmap_monthly": {
                 "default": "mdi:map-marker-radius"
+            },
+            "radio_channel_2g": {
+                "default": "mdi:wifi-marker"
+            },
+            "radio_bandwidth_2g": {
+                "default": "mdi:arrow-expand-horizontal"
+            },
+            "radio_tx_power_2g": {
+                "default": "mdi:signal-variant"
+            },
+            "radio_channel_5g": {
+                "default": "mdi:wifi-marker"
+            },
+            "radio_bandwidth_5g": {
+                "default": "mdi:arrow-expand-horizontal"
+            },
+            "radio_tx_power_5g": {
+                "default": "mdi:signal-variant"
+            },
+            "radio_channel_5g2": {
+                "default": "mdi:wifi-marker"
+            },
+            "radio_bandwidth_5g2": {
+                "default": "mdi:arrow-expand-horizontal"
+            },
+            "radio_tx_power_5g2": {
+                "default": "mdi:signal-variant"
+            },
+            "radio_channel_6g": {
+                "default": "mdi:wifi-marker"
+            },
+            "radio_bandwidth_6g": {
+                "default": "mdi:arrow-expand-horizontal"
+            },
+            "radio_tx_power_6g": {
+                "default": "mdi:signal-variant"
             }
         },
         "binary_sensor": {
