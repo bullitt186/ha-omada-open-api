@@ -1344,6 +1344,11 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Public so device_tracker.py can read without pylint protected-access.
         self.last_seen: dict[str, dt.datetime] = {}
 
+        # Normalized MACs of the site's blocked known clients on the last poll,
+        # read only on controllers with the v1 clients endpoint. None when the
+        # list was not read; block switches then keep the block they remember.
+        self.blocked_macs: set[str] | None = None
+
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch client data from API.
 
@@ -1385,7 +1390,46 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
+        if self.api_client.uses_v1_clients:
+            await self._merge_blocked_clients(clients_by_mac)
         return clients_by_mac
+
+    async def _merge_blocked_clients(self, clients_by_mac: dict[str, Any]) -> None:
+        """Keep tracked blocked clients that the v1 client list hides.
+
+        The v1 clients endpoint lists online clients only, without their block
+        state, so a blocked client drops out of the data. The site's known
+        clients carry a ``block`` field for online and offline clients; their
+        blocked rows keep each tracked blocked client in the data (blocked,
+        inactive), so its switch stays available and can unblock it. A failure
+        here is not fatal: the client list is still returned.
+        """
+        try:
+            known = await self.api_client.get_known_clients(self.site_id)
+        except (OmadaApiError, TimeoutError) as err:
+            _LOGGER.debug(
+                "Could not fetch known clients for site %s: %s", self.site_id, err
+            )
+            self.blocked_macs = None
+            return
+
+        blocked = {
+            normalize_client_mac(row["mac"]): row
+            for row in known
+            if row.get("block") is True and row.get("mac")
+        }
+        self.blocked_macs = set(blocked)
+
+        for mac in self.selected_client_macs:
+            row = blocked.get(normalize_client_mac(mac))
+            if row is None:
+                continue
+            if mac in clients_by_mac:
+                clients_by_mac[mac]["blocked"] = True
+            else:
+                clients_by_mac[mac] = process_client(
+                    {**row, "mac": mac, "blocked": True, "active": False}
+                )
 
 
 class OmadaAppTrafficCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):

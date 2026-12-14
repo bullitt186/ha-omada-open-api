@@ -6,11 +6,13 @@ HTTP 404 rather than errorCode -1600, but still list clients via the v1 GET.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
 
+from custom_components.omada_open_api import config_flow
 from custom_components.omada_open_api.api import OmadaApiClient, OmadaApiError
 from custom_components.omada_open_api.config_flow import OmadaConfigFlow
 
@@ -146,3 +148,33 @@ async def test_flow_clients_reraise_other_errors() -> None:
 
     with pytest.raises(OmadaApiError):
         await flow._get_clients("site-id")
+
+
+@pytest.mark.asyncio
+async def test_flow_offers_online_clients_when_full_list_is_too_slow(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A long client history must not block the flow (GH #256)."""
+    monkeypatch.setattr(config_flow, "CLIENT_LIST_TIMEOUT", 0.01)
+    online = [{"mac": "AA", "active": True}]
+    requests = []
+
+    async def request(method: str, url: str, **kwargs: Any) -> dict[str, Any]:
+        scope = kwargs["json_data"]["scope"]
+        requests.append((url, scope))
+        if scope == 0:
+            await asyncio.Event().wait()
+        return {"errorCode": 0, "result": {"totalRows": 1, "data": online}}
+
+    flow = OmadaConfigFlow()
+    flow._api_client = _api_client([])
+    flow._api_client._authenticated_request = request
+
+    async with asyncio.timeout(5):
+        assert await flow._get_clients("site-id") == online
+
+    assert requests == [(V2_URL, 0), (V2_URL, 1)]
+    assert (
+        "Listing all clients of site site-id took longer than 0.01 seconds; "
+        "offering online clients only"
+    ) in caplog.text
