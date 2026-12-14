@@ -27,10 +27,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
-- The integration loads again on Home Assistant releases that do not ship the
-  `probatio` package (for example 2026.8); since the new client actions it
-  failed to set up there. This affected only unreleased versions after
-  1.13.0b2.
+- HACS now names the real minimum Home Assistant version, 2026.10.0. The
+  integration has needed it since 1.12.1, while HACS still offered it for
+  2026.1.0 and later; on an older release setup failed with an import error.
+  The minimum now follows the Home Assistant release the tests run against
+  (ADR-0006).
 - Setup and the client selection in the options no longer hang on sites with a
   very long client history (thousands of past guests): when the controller needs
   more than 30 seconds to list all clients, only the online clients are offered
