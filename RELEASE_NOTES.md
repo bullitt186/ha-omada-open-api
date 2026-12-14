@@ -56,10 +56,13 @@ v1 clients endpoint.
 
 ### Upgrade notes
 
-None. New sensors and switches stay disabled or off until you enable them.
-If setup or polling is slow on a site with many past clients, lowering
-**History Data Retention → Connected Client** on the controller also helps
-(see TROUBLESHOOTING.md).
+- **Home Assistant 2026.10 or newer is required.** The integration has needed
+  it since 1.12.1; HACS now states it. On older releases, update Home
+  Assistant first.
+- New sensors and switches stay disabled or off until you enable them.
+- If setup or polling is slow on a site with many past clients, lowering
+  **History Data Retention → Connected Client** on the controller also helps
+  (see TROUBLESHOOTING.md).
 
 ### Full changelog
 
