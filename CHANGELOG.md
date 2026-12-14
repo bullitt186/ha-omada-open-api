@@ -27,6 +27,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- The integration loads again on Home Assistant releases that do not ship the
+  `probatio` package (for example 2026.8); since the new client actions it
+  failed to set up there. This affected only unreleased versions after
+  1.13.0b2.
 - Setup and the client selection in the options no longer hang on sites with a
   very long client history (thousands of past guests): when the controller needs
   more than 30 seconds to list all clients, only the online clients are offered
