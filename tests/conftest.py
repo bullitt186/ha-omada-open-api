@@ -211,8 +211,10 @@ def wire_get_all_clients(client: MagicMock) -> None:
     """Give a mocked API client the real get_all_clients paging.
 
     The paging runs over whatever ``get_clients`` mock the test installs, so
-    tests keep describing controller pages through ``get_clients``.
+    tests keep describing controller pages through ``get_clients``. The mock
+    is a controller with the v2 clients endpoint (``uses_v1_clients`` False).
     """
+    client.uses_v1_clients = False
 
     async def get_all_clients(
         site_id: str, *, scope: int = 0, page_size: int = 200
