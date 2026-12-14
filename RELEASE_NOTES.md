@@ -1,43 +1,67 @@
-## What's Changed in v1.12.1
+## What's Changed in v1.13.0b3
 
-This release fixes large installations losing sites, devices or clients,
-makes four entity options take effect, and fixes two Fusion gateway setup
-problems. These fixes were tested as the beta v1.12.1b1, which ran without
-problems.
+> **Beta release:** HACS offers this version only when beta versions are
+> enabled for this repository. Please report problems before the stable
+> release.
+
+This beta adds actions to track, untrack and rename clients, sensors for the
+channel, channel width and TX power of each access point radio, and the
+gateway ACL rule switches from b1. It fixes slow setup and polling on sites
+with a long client history, and blocked clients on controllers that use the
+v1 clients endpoint.
+
+### New
+
+- **Track and untrack clients from an action** (#245, new in b3).
+  `omada_open_api.track_clients` and `omada_open_api.untrack_clients` change
+  the tracked clients without the options flow, for example from an
+  automation; you can also track all currently connected clients. The entry
+  reloads afterwards, as after saving the options.
+- **Rename a client on the controller** (#246, new in b3).
+  `omada_open_api.rename_client` sets a client's name on the controller. A
+  name you gave the device in Home Assistant keeps precedence.
+- **Radio channel, channel width and TX power** (#255, new in b3). Per access
+  point and band (2.4, 5, 5-2 and 6 GHz). The sensors are disabled by default
+  and follow the *Radio utilization sensors* option; they need no additional
+  controller requests.
+- **Gateway ACL rule switches** (#145). Turn individual gateway ACL rules on
+  and off from Home Assistant. The switches are off by default: enable
+  **Options → Gateway Entity Settings → Gateway ACL rule switches**. They need
+  API credentials with write access. Thanks to @Ayuus (#188) and @Bjoern3003
+  (#226).
 
 ### Fixes
 
-- **Sites and devices beyond the first 100** (#186). Controllers with more
-  than 100 sites, and sites with more than 100 devices, showed only the first
-  100. All of them are now shown.
-- **Clients beyond the first 1,000** (#194). On a site with more than 1,000
-  clients, selected clients past the first 1,000 lost their entities. All
-  client pages are now read.
-- **Four entity options had no effect** (#184). *Client count sensors*,
-  *Radio utilization sensors*, *Network access switch* and *Reconnect button*
-  were saved but ignored. They now take effect.
-- **Adding an already configured Fusion gateway** (#195) showed an "Unknown
-  error". It now tells you that the gateway is already configured.
-- **Fusion gateway after a site ID change** (#196). When a Fusion gateway
-  reported its only site under a new ID, for example after a firmware update,
-  the integration kept requesting the old site. It now uses the current site,
-  and your existing entities, their history and automations stay as they are.
-
-### Under the hood
-
-- The configuration flow now uses the same API client as the integration, and
-  the setup code is split into smaller modules. Behaviour stays the same.
-- The project now follows a shared contributor setup: a changelog, a pull
-  request template, architecture decision records and a scope document.
+- **Setup on sites with a long client history** (#256, new in b3). Setup and
+  the client selection in the options no longer hang when the controller
+  remembers thousands of past clients: after 30 seconds, only the online
+  clients are offered. Thanks to @MatthewDriver for the report and
+  measurements.
+- **Client polling on sites with a long client history** (#263, new in b3).
+  After the first update, tracked clients are read from the online and blocked
+  clients only, not from the whole client history on every poll. A tracked
+  client that went offline keeps its last known data and shows as offline.
+- **Blocked clients on controllers with the v1 clients endpoint** (#247, new
+  in b3), for example Omada Software Controller 5.15. A blocked client keeps
+  its *Network access* switch, also after a restart, so you can unblock it
+  from Home Assistant. Blocks and unblocks made in the Omada app now show in
+  Home Assistant. Thanks to @ot316 (#244, #264).
+- **Clearer error when an ACL switch cannot change a rule** (#236). The
+  message names the controller's reason, for example its error code.
+- **WAN internet sensor** (#217). The sensor turns off when the gateway's
+  online detection reports the port offline, for example behind an ISP router
+  whose own line is down. Thanks to @DevLn.
+- **Home Assistant 2026.12** (#223). No more device metadata deprecation
+  warnings for Omada devices and tracked clients. Thanks to @hmmbob.
 
 ### Upgrade notes
 
-None for most installations. All four options from #184 default to on. If you
-turned one of them off earlier, its entities now stop updating and show as
-unavailable; remove them in the entity settings if you do not want them
-listed.
+None. New sensors and switches stay disabled or off until you enable them.
+If setup or polling is slow on a site with many past clients, lowering
+**History Data Retention → Connected Client** on the controller also helps
+(see TROUBLESHOOTING.md).
 
 ### Full changelog
 
-[CHANGELOG.md](https://github.com/bullitt186/ha-omada-open-api/blob/v1.12.1/CHANGELOG.md)
-· [Compare v1.12.0...v1.12.1](https://github.com/bullitt186/ha-omada-open-api/compare/v1.12.0...v1.12.1)
+[CHANGELOG.md](https://github.com/bullitt186/ha-omada-open-api/blob/v1.13.0b3/CHANGELOG.md)
+· [Compare v1.13.0b2...v1.13.0b3](https://github.com/bullitt186/ha-omada-open-api/compare/v1.13.0b2...v1.13.0b3)
