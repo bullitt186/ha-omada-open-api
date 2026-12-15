@@ -276,7 +276,7 @@ type's schema.
 | Sensor | `sensor.johns_iphone_tx_activity` | TX rate (MB/s) |
 | Sensor | `sensor.johns_iphone_uptime` | Client uptime |
 | Binary Sensor | `binary_sensor.johns_iphone_power_save` | Power-save mode (wireless) |
-| Device Tracker | `device_tracker.johns_iphone` | Presence detection; attributes `ssid`, `connected_ap`, `connected_switch`, `connection_type`, and for wireless clients `band` (2.4 GHz / 5 GHz / 6 GHz) and `channel` |
+| Device Tracker | `device_tracker.johns_iphone` | Presence detection; attributes `ssid`, `connected_ap`, `connected_switch`, `connection_type`, and for wireless clients `band` (2.4 GHz / 5 GHz / 6 GHz), `channel`, and the link rates `tx_rate` / `rx_rate` (Mbit/s) |
 | Switch | `switch.johns_iphone_network_access` | Block / unblock client |
 | Button | `button.johns_iphone_reconnect` | Reconnect wireless client |
 
@@ -439,6 +439,7 @@ extra API requests. Review the filters before enabling it on a large network.
 - **Wi-Fi signal reporting defaults to enabled.** The existing tracker gains
   three optional attributes where actually reported by the controller:
   `rssi_dbm` (dBm), `snr_db` (dB), and `signal_strength_percent` (%).
+  Wireless clients also carry their link rates `tx_rate` / `rx_rate` (Mbit/s).
   These are **not additional entities**, do not trigger per-client polling,
   and remain absent for missing measurements or wired clients. Turn them off
   under Device Tracker Settings without disabling presence discovery.
