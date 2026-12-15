@@ -278,7 +278,7 @@
                 },
                 "data_description": {
                     "enable_threat_heatmap_sensors": "Create daily, weekly and monthly threat count sensors per site (polls the threat log)",
-                    "enable_ssid_password_sensors": "Off by default. Reads each SSID's pre-shared key every 5 minutes (one request per SSID). The sensor state is the time the SSID name or key last changed; the key and a Wi-Fi QR payload are attributes and are not written to the recorder."
+                    "enable_ssid_password_sensors": "Off by default. Reads each SSID's pre-shared key every 5 minutes (one request per SSID). The sensor state is the time the SSID name or key last changed; the key and a Wi-Fi QR payload are attributes and are not written to the recorder. Every user who can see the entity can read the key."
                 }
             },
             "gateway_entity_settings": {
