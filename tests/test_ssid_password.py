@@ -647,3 +647,26 @@ async def test_setup_adds_each_ssid_once(hass: HomeAssistant) -> None:
     listener()
     assert add.call_count == 3
     assert [e._ssid_id for e in add.call_args_list[2].args[0]] == ["ssid_guest"]
+
+
+async def test_failed_ssid_list_keeps_key(hass: HomeAssistant) -> None:
+    """A failed SSID list request keeps the keys read before."""
+    coord = _coordinator(hass, {"ssid_main": _detail("Home", "pw-one-123")})
+    await coord._maybe_refresh_ssid_passwords([MAIN])
+    coord.api_client.get_site_ssids_comprehensive = AsyncMock(
+        side_effect=OmadaApiError("boom")
+    )
+    coord._last_ssid_password_check = None
+    ssids = await coord._fetch_site_ssids()
+    data = await coord._maybe_refresh_ssid_passwords(ssids)
+    assert data["ssid_main"]["password"] == "pw-one-123"
+    # The next poll still re-reads: a failed list does not start the interval.
+    assert coord._last_ssid_password_check is None
+
+
+async def test_empty_ssid_list_drops_keys(hass: HomeAssistant) -> None:
+    """A successful but empty SSID list drops the keys of SSIDs that are gone."""
+    coord = _coordinator(hass, {"ssid_main": _detail("Home", "pw-one-123")})
+    await coord._maybe_refresh_ssid_passwords([MAIN])
+    coord._last_ssid_password_check = None
+    assert await coord._maybe_refresh_ssid_passwords([]) == {}
