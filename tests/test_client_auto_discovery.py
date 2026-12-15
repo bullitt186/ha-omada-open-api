@@ -605,7 +605,9 @@ async def test_signal_values_are_attributes_without_new_sensor_entities(
 ) -> None:
     """Controller RSSI/SNR/quality are attached to one tracker for a client."""
     phone = _client(MAC_A, "Phone", "Home")
-    phone.update({"rssi": -63, "snr": 29, "signal_level": 81})
+    phone.update(
+        {"rssi": -63, "snr": 29, "signal_level": 81, "tx_rate": 144_000, "rx_rate": 0}
+    )
     site = _site(hass, "a", [phone])
     added: list = []
     await async_setup_entry(
@@ -618,6 +620,9 @@ async def test_signal_values_are_attributes_without_new_sensor_entities(
     assert tracker.extra_state_attributes["rssi_dbm"] == -63
     assert tracker.extra_state_attributes["snr_db"] == 29
     assert tracker.extra_state_attributes["signal_strength_percent"] == 81
+    # Link rate in Mbit/s; a zero rate means "not reported" and is left out.
+    assert tracker.extra_state_attributes["tx_rate"] == 144.0
+    assert "rx_rate" not in tracker.extra_state_attributes
 
 
 async def test_wifi_roaming_updates_existing_tracker_without_creating_another(
