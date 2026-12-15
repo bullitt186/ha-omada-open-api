@@ -191,7 +191,7 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Fetch per-AP LED setting so the AP LED switch reflects real state.
             await self._merge_ap_led_settings(devices)
 
-            # Fetch site SSIDs
+            # Fetch site SSIDs (None when the list request failed)
             ssids = await self._fetch_site_ssids()
 
             # Fetch AP SSID overrides (per-AP SSID enable/disable)
@@ -268,7 +268,7 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "firmware_info": self._firmware_info,
                 "poe_budget": poe_budget,
                 "poe_ports": poe_ports,
-                "ssids": ssids,
+                "ssids": ssids or [],
                 "ssid_passwords": await self._maybe_refresh_ssid_passwords(ssids),
                 "ap_ssid_overrides": ap_ssid_overrides,
                 "wan_status": await self._fetch_wan_status(devices),
@@ -364,16 +364,20 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
 
     async def _maybe_refresh_ssid_passwords(
-        self, ssids: list[dict[str, Any]]
+        self, ssids: list[dict[str, Any]] | None
     ) -> dict[str, dict[str, Any]]:
         """Return SSID pre-shared keys, re-read every DEFAULT_SSID_PASSWORD_INTERVAL.
 
         The SSID list endpoint never includes the key, so each SSID's detail
         endpoint is read. Off unless enabled in the options. A failed read
-        keeps the last known value; SSIDs that disappeared are dropped.
+        (of the SSID list or of a detail) keeps the last known value; only an
+        SSID missing from a successful list is dropped.
         """
         if not self._enable_ssid_passwords:
             return {}
+        if ssids is None:
+            # The SSID list request failed: keep every key and retry next poll.
+            return self._ssid_passwords
         now = dt_util.utcnow()
         if (
             self._last_ssid_password_check is not None
@@ -881,11 +885,12 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
                 # Continue without temperature - not critical
 
-    async def _fetch_site_ssids(self) -> list[dict[str, Any]]:
+    async def _fetch_site_ssids(self) -> list[dict[str, Any]] | None:
         """Fetch SSIDs for the site.
 
         Returns:
-            List of SSID configurations.
+            List of SSID configurations, or None when the request failed
+            (an empty list means the site has no SSIDs).
 
         """
         try:
@@ -905,7 +910,7 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.site_name,
                 exc_info=True,
             )
-            return []
+            return None
 
         if ssids:
             _LOGGER.debug(
