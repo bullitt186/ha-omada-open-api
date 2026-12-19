@@ -284,9 +284,7 @@ async def test_extra_attrs_wireless_link_rates(hass: HomeAssistant) -> None:
 
 async def test_extra_attrs_link_rate_boundaries(hass: HomeAssistant) -> None:
     """Preserve low rates, fractional Mbps and reject boolean rates."""
-    data = process_client(
-        {**SAMPLE_CLIENT_WIRELESS, "rxRate": 1000, "txRate": 72222}
-    )
+    data = process_client({**SAMPLE_CLIENT_WIRELESS, "rxRate": 1000, "txRate": 72222})
     tracker = _create_tracker(hass, WIRELESS_MAC, {WIRELESS_MAC: data})
     attrs = tracker.extra_state_attributes
     assert attrs["rx_rate"] == 1.0
