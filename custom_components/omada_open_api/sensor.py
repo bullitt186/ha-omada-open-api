@@ -16,6 +16,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfDataRate,
     UnitOfInformation,
@@ -641,6 +642,48 @@ AP_BAND_RADIO_UTIL_SENSORS: tuple[OmadaSensorEntityDescription, ...] = (
         available_fn=lambda d: d.get("radio_busy_util_6g") is not None,
     ),
 )
+
+
+# Per-band radio channel, width and TX power (AP-only; same radios request as the
+# utilization sensors). Values keep the controller's form, e.g. "36", "80MHz".
+def _radio_info_sensors(suffix: str) -> tuple[OmadaSensorEntityDescription, ...]:
+    """Return the channel, width and TX power sensors of one radio band."""
+    ch, bw, tx = (f"radio_{f}_{suffix}" for f in ("channel", "bandwidth", "tx_power"))
+    return (
+        OmadaSensorEntityDescription(
+            key=ch,
+            translation_key=ch,
+            value_fn=lambda d: d.get(ch),
+            available_fn=lambda d: d.get(ch) is not None,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
+        ),
+        OmadaSensorEntityDescription(
+            key=bw,
+            translation_key=bw,
+            value_fn=lambda d: d.get(bw),
+            available_fn=lambda d: d.get(bw) is not None,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
+        ),
+        OmadaSensorEntityDescription(
+            key=tx,
+            translation_key=tx,
+            native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+            state_class=SensorStateClass.MEASUREMENT,
+            value_fn=lambda d: d.get(tx),
+            available_fn=lambda d: d.get(tx) is not None,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
+        ),
+    )
+
+
+AP_BAND_RADIO_INFO_SENSORS: tuple[OmadaSensorEntityDescription, ...] = tuple(
+    desc for suffix in ("2g", "5g", "5g2", "6g") for desc in _radio_info_sensors(suffix)
+)
+
+_AP_BAND_RADIO_SENSORS = (*AP_BAND_RADIO_UTIL_SENSORS, *AP_BAND_RADIO_INFO_SENSORS)
 
 # Client sensor descriptions
 CLIENT_SENSORS: tuple[OmadaSensorEntityDescription, ...] = (
@@ -1417,7 +1460,7 @@ _AP_BAND_DATA_KEYS: dict[str, str] = {
         desc.key: desc.key.replace("clients_", "client_num_")
         for desc in AP_BAND_CLIENT_SENSORS
     },
-    **{desc.key: desc.key for desc in AP_BAND_RADIO_UTIL_SENSORS},
+    **{desc.key: desc.key for desc in _AP_BAND_RADIO_SENSORS},
 }
 
 
@@ -1430,7 +1473,7 @@ def _excluded_device_sensor_keys(options: Mapping[str, Any]) -> frozenset[str]:
         excluded |= _DEVICE_CLIENT_COUNT_SENSOR_KEYS
         excluded |= {desc.key for desc in AP_BAND_CLIENT_SENSORS}
     if not options.get(CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS, True):
-        excluded |= {desc.key for desc in AP_BAND_RADIO_UTIL_SENSORS}
+        excluded |= {desc.key for desc in _AP_BAND_RADIO_SENSORS}
     return excluded
 
 
@@ -1456,7 +1499,7 @@ def _check_ap_band_entities(
             if (mac, desc.key) not in known_keys and data_key in device_data:
                 known_keys.add((mac, desc.key))
                 new_entities.append(_make_device_sensor(coord, desc, mac))
-        for desc in AP_BAND_RADIO_UTIL_SENSORS:
+        for desc in _AP_BAND_RADIO_SENSORS:
             if desc.key in excluded_keys:
                 continue
             if (mac, desc.key) not in known_keys and desc.key in device_data:

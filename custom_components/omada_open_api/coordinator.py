@@ -719,6 +719,13 @@ class OmadaSiteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         cached_values[f"radio_busy_util_{suffix}"] = band.get(
                             "busyUtil"
                         )
+                        cached_values[f"radio_channel_{suffix}"] = band.get(
+                            "actualChannel"
+                        )
+                        cached_values[f"radio_bandwidth_{suffix}"] = band.get(
+                            "bandWidth"
+                        )
+                        cached_values[f"radio_tx_power_{suffix}"] = band.get("txPower")
 
                 if cached_values:
                     self._radio_util_cache[ap_mac] = cached_values
@@ -1405,6 +1412,13 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Last-seen timestamps for each tracked client (used for grace period).
         # Public so device_tracker.py can read without pylint protected-access.
         self.last_seen: dict[str, dt.datetime] = {}
+        # True once the full client list (scope 0) has been read.
+        self._history_read = False
+
+        # Normalized MACs of the site's blocked known clients on the last poll,
+        # read only on controllers with the v1 clients endpoint. None when the
+        # list was not read; block switches then keep the block they remember.
+        self.blocked_macs: set[str] | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch client data from API.
@@ -1420,11 +1434,22 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
         try:
-            # Fetch all clients (scope=0) so blocked/offline clients remain
-            # available for control (e.g. unblocking via switch entity).
-            all_clients = await self.api_client.get_all_clients(
-                self.site_id, scope=0, page_size=1000
-            )
+            if not self._history_read:
+                # First refresh: scope 0 lists every known client once, so
+                # offline and blocked tracked clients start with their data.
+                all_clients = await self.api_client.get_all_clients(
+                    self.site_id, scope=0, page_size=1000
+                )
+                self._history_read = True
+            else:
+                # Later polls skip the site's client history (scope 0 took
+                # 17 s a page on 14,042 known clients, GH #263): online (1)
+                # plus blocked (3), so a blocked client stays controllable.
+                all_clients = await self.api_client.get_all_clients(
+                    self.site_id, scope=1, page_size=1000
+                ) + await self.api_client.get_all_clients(
+                    self.site_id, scope=3, page_size=1000
+                )
 
             # Filter to only the selected clients and index by MAC
             clients_by_mac: dict[str, Any] = {}
@@ -1438,6 +1463,19 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if processed.get("active"):
                         self.last_seen[mac] = now
 
+            # A tracked client in neither list went offline and is not
+            # blocked (scope 3 is authoritative): keep its last known data.
+            # Not on v1, which lists online clients only; there the block
+            # switch decides from the known-clients list or its memory.
+            if not self.api_client.uses_v1_clients:
+                for mac, last in (self.data or {}).items():
+                    if mac not in clients_by_mac and mac in self.selected_client_macs:
+                        clients_by_mac[mac] = {
+                            **last,
+                            "active": False,
+                            "blocked": False,
+                        }
+
             _LOGGER.debug(
                 "Fetched %d/%d selected clients from site %s",
                 len(clients_by_mac),
@@ -1447,7 +1485,46 @@ class OmadaClientCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
+        if self.api_client.uses_v1_clients:
+            await self._merge_blocked_clients(clients_by_mac)
         return clients_by_mac
+
+    async def _merge_blocked_clients(self, clients_by_mac: dict[str, Any]) -> None:
+        """Keep tracked blocked clients that the v1 client list hides.
+
+        The v1 clients endpoint lists online clients only, without their block
+        state, so a blocked client drops out of the data. The site's known
+        clients carry a ``block`` field for online and offline clients; their
+        blocked rows keep each tracked blocked client in the data (blocked,
+        inactive), so its switch stays available and can unblock it. A failure
+        here is not fatal: the client list is still returned.
+        """
+        try:
+            known = await self.api_client.get_known_clients(self.site_id)
+        except (OmadaApiError, TimeoutError) as err:
+            _LOGGER.debug(
+                "Could not fetch known clients for site %s: %s", self.site_id, err
+            )
+            self.blocked_macs = None
+            return
+
+        blocked = {
+            normalize_client_mac(row["mac"]): row
+            for row in known
+            if row.get("block") is True and row.get("mac")
+        }
+        self.blocked_macs = set(blocked)
+
+        for mac in self.selected_client_macs:
+            row = blocked.get(normalize_client_mac(mac))
+            if row is None:
+                continue
+            if mac in clients_by_mac:
+                clients_by_mac[mac]["blocked"] = True
+            else:
+                clients_by_mac[mac] = process_client(
+                    {**row, "mac": mac, "blocked": True, "active": False}
+                )
 
 
 class OmadaAppTrafficCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):

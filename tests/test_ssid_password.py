@@ -462,7 +462,7 @@ async def test_sensor_metadata_and_attributes(hass: HomeAssistant) -> None:
 
 
 def test_sensor_is_not_a_restore_entity() -> None:
-    """A restore entity would persist the key with its attributes (ADR-0006)."""
+    """A restore entity would persist the key with its attributes (ADR-0007)."""
     assert not issubclass(OmadaSsidPasswordSensor, RestoreEntity)
 
 

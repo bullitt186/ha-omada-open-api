@@ -170,7 +170,7 @@ The following parameters are required during the initial setup flow:
 | **Client ID** | 3 – Credentials *(local/cloud)* | Yes (local/cloud) | OAuth2 Client ID from your Open API application. Generated when creating a new application in the controller. |
 | **Client Secret** | 3 – Credentials *(local/cloud)* | Yes (local/cloud) | OAuth2 Client Secret from your Open API application. Shown once when the application is created — copy and store it securely. |
 | **Sites** | 4 – Site selection | Yes | One or more Omada sites to monitor. Fusion gateways with a single site are auto-selected. All devices and clients under the selected sites become available as Home Assistant entities. |
-| **Clients** | 5 – Client selection | No | Network clients to track for presence detection and per-client metrics. The optional SSID filter narrows the wireless-client list while always retaining wired clients. Can be modified later via Options. All known clients are listed, online clients first. Controllers without the v2 clients endpoint (Fusion gateways, software controller 5.15) list online clients only. |
+| **Clients** | 5 – Client selection | No | Network clients to track for presence detection and per-client metrics. The optional SSID filter narrows the wireless-client list while always retaining wired clients. Can be modified later via Options. All known clients are listed, online clients first. Controllers without the v2 clients endpoint (Fusion gateways, software controller 5.15) list online clients only. The same applies when the controller needs more than 30 seconds to list all clients of a site, for example after thousands of past guests. |
 | **Applications** | 6 – Application selection | No | DPI-tracked applications for per-client traffic monitoring (upload/download sensors). Requires DPI enabled on the gateway. Can be modified later via Options. |
 
 **Network requirements:**
@@ -211,6 +211,7 @@ combination.
 | Sensor | `sensor.office_ap_uptime`, `sensor.office_ap_cpu_utilization`, `sensor.office_ap_memory_utilization` | Device diagnostics, including type, tag, detail status, IP/IPv6, uplink, link speed, and temperature when available |
 | Sensor | `sensor.office_ap_daily_download`, `sensor.office_ap_daily_upload` | Daily device traffic totals; APs also expose live RX/TX activity (when the controller refreshes its counters less often than the integration polls, the last rate is held for three polls, and at least 5 minutes, instead of dropping to 0) |
 | Sensor | `sensor.office_ap_clients_2_4_ghz`, `sensor.office_ap_tx_utilization_2_4_ghz` | Per-band client counts and TX/RX/interference/busy utilization for supported 2.4, 5, 5-2, and 6 GHz radios; utilization entities are disabled by default |
+| Sensor | `sensor.office_ap_channel_5_ghz`, `sensor.office_ap_channel_width_5_ghz`, `sensor.office_ap_tx_power_5_ghz` | Actual channel, channel width (as the controller reports it, e.g. `80MHz`) and TX power in dBm per supported radio; disabled by default |
 | Sensor | `sensor.main_switch_poe_power_used`, `sensor.main_switch_port_3_poe_power` | PoE budget, used, remaining, and per-port power |
 | Binary Sensor | `binary_sensor.office_ap_status` | Online/offline connectivity |
 | Device Tracker | `device_tracker.office_ap` | Infrastructure-device presence |
@@ -516,7 +517,7 @@ and per-client monitoring entities.
 | Parameter | Type | Description |
 |---|---|---|
 | **Filter by SSID** | Multi-select | Restricts the displayed wireless clients to selected SSIDs; wired clients always remain visible and clients hidden by the filter keep their existing selection. |
-| **Clients to Track** | Multi-select | Select clients to create entities for. All known clients are listed, online clients first (online clients only on controllers without the v2 clients endpoint). Selected clients the controller no longer lists stay selected and are shown by MAC address. |
+| **Clients to Track** | Multi-select | Select clients to create entities for. All known clients are listed, online clients first. Only online clients are listed on controllers without the v2 clients endpoint, and when the controller needs more than 30 seconds to list all clients of a site, for example after thousands of past guests. Selected clients the controller no longer lists stay selected and are shown by MAC address. |
 
 ### Device Tracker Settings
 
@@ -562,9 +563,9 @@ from being created.
 | **Daily bandwidth sensors** | Device download/upload totals |
 | **Client count sensors** | Per-device total, wired, wireless, guest, and per-band counts where supported |
 | **Diagnostic sensors** | CPU, memory, uptime, IP, firmware, topology, temperature, and similar diagnostics |
-| **Radio utilization sensors** | AP TX, RX, interference, and channel-busy sensors per supported band |
+| **Radio utilization sensors** | AP TX, RX, interference, channel-busy, channel, channel-width and TX-power sensors per supported band |
 
-Disabling **Radio utilization sensors** also skips the per-AP utilization query
+Disabling **Radio utilization sensors** also skips the per-AP radio query
 that only these sensors use (one request per access point every 5 minutes); the
 AP activity rate sensors keep reading their traffic counters. Entities created
 before a category was disabled stay in the entity registry as unavailable, so

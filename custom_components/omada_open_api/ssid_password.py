@@ -6,7 +6,7 @@ and a standard Wi-Fi QR payload are attributes that the recorder never stores.
 The site coordinator reads the keys from the SSID detail endpoint (the SSID list
 endpoint omits them); see ``OmadaSiteCoordinator._maybe_refresh_ssid_passwords``.
 
-The key is held in memory only (ADR-0006): the sensor does not restore its
+The key is held in memory only (ADR-0007): the sensor does not restore its
 state, so neither the key nor the QR payload is written to
 ``.storage/core.restore_state`` or into a backup. To tell a restart from a
 change, a private store keeps per sensor only the change time and a salted

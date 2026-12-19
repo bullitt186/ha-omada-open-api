@@ -1,4 +1,4 @@
-# ADR-0006: Opt-in SSID password sensors
+# ADR-0007: Opt-in SSID password sensors
 
 - **Status:** Accepted
 - **Date:** 2026-12-08

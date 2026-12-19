@@ -16,4 +16,5 @@ numbered in order, written from `template.md`. When to write one: `AGENTS.md`.
 | [0003](0003-release-from-a-tag-that-matches-the-manifest.md) | Release from a tag that matches the manifest | Accepted |
 | [0004](0004-repository-exceptions-to-the-shared-workflow.md) | Repository exceptions to the shared workflow | Accepted |
 | [0005](0005-gateway-acl-switches-through-the-open-api.md) | Gateway ACL switches through the Open API | Accepted |
-| [0006](0006-ssid-password-sensors.md) | Opt-in SSID password sensors | Accepted |
+| [0006](0006-home-assistant-minimum-version-follows-the-tested-release.md) | Home Assistant minimum version follows the tested release | Accepted |
+| [0007](0007-ssid-password-sensors.md) | Opt-in SSID password sensors | Accepted |

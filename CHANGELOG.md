@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- Per-band sensors for the actual channel, channel width and TX power (dBm) of
+  each access point radio, disabled by default and controlled by the *Radio
+  utilization sensors* option; no additional controller requests
+  ([#255](https://github.com/bullitt186/ha-omada-open-api/issues/255)).
 - New action `omada_open_api.rename_client` sets a client's name on the
   controller. A name given to the device in Home Assistant keeps precedence
   ([#246](https://github.com/bullitt186/ha-omada-open-api/issues/246)).
@@ -29,12 +33,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- HACS now names the real minimum Home Assistant version, 2026.10.0. The
+  integration has needed it since 1.12.1, while HACS still offered it for
+  2026.1.0 and later; on an older release setup failed with an import error.
+  The minimum now follows the Home Assistant release the tests run against
+  (ADR-0006).
+- Setup and the client selection in the options no longer hang on sites with a
+  very long client history (thousands of past guests): when the controller needs
+  more than 30 seconds to list all clients, only the online clients are offered
+  ([#256](https://github.com/bullitt186/ha-omada-open-api/issues/256), thanks to
+  @MatthewDriver for the report and measurements).
+- Client polling no longer reads the whole client history of the site every
+  30 seconds. After the first refresh, a poll reads the online and the blocked
+  clients only; a tracked client that went offline keeps its last known data,
+  shown as offline. On a site with 14,042 known clients one page of the full
+  list took 17 s, against 7.1 s for the online list of 54 clients
+  ([#263](https://github.com/bullitt186/ha-omada-open-api/issues/263)).
 - On controllers that only list online clients (Omada 5.15, using the v1 clients
   endpoint), blocking a client from Home Assistant no longer makes its *Network
   access* switch unavailable: the switch remembers the block (also across restarts)
   and stays off, so the client can be unblocked from Home Assistant again
   ([#247](https://github.com/bullitt186/ha-omada-open-api/issues/247); thanks
   @ot316 in [#244](https://github.com/bullitt186/ha-omada-open-api/pull/244)).
+- On those controllers a blocked client now stays in the client data with its
+  block state, read from the site's known-clients list: a client blocked in the
+  Omada app, or before Home Assistant was set up, shows as blocked and can be
+  unblocked from Home Assistant, and an unblock made in the Omada app while the
+  client is offline now shows in Home Assistant. Controllers with the v2 clients
+  endpoint make no extra request
+  ([#247](https://github.com/bullitt186/ha-omada-open-api/issues/247); thanks
+  @ot316 in [#264](https://github.com/bullitt186/ha-omada-open-api/pull/264)).
 - When turning a gateway ACL rule switch on or off fails, the error now names
   the controller's reason (error code and message) instead of only the rule, in
   the notification and in the Home Assistant log
