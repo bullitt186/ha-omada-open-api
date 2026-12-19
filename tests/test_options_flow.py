@@ -32,6 +32,7 @@ from custom_components.omada_open_api.const import (
     CONF_CLIENT_SECRET,
     CONF_DEVICE_SCAN_INTERVAL,
     CONF_DISCONNECT_TIMEOUT,
+    CONF_ENABLE_SSID_PASSWORD_SENSORS,
     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
     CONF_OMADA_ID,
     CONF_REFRESH_TOKEN,
@@ -277,6 +278,38 @@ async def test_site_entity_settings_saves_value(hass: HomeAssistant) -> None:
 
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_ENABLE_THREAT_HEATMAP_SENSORS] is False
+
+
+async def test_site_entity_settings_ssid_passwords_opt_in(
+    hass: HomeAssistant,
+) -> None:
+    """SSID password sensors default to off and the choice is saved."""
+    entry = _create_config_entry(hass)
+    with patch("custom_components.omada_open_api.async_setup_entry", return_value=True):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "site_entity_settings"}
+    )
+    key = next(
+        k
+        for k in result["data_schema"].schema
+        if str(k) == CONF_ENABLE_SSID_PASSWORD_SENSORS
+    )
+    assert key.default() is False
+
+    with patch("custom_components.omada_open_api.async_setup_entry", return_value=True):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                CONF_ENABLE_THREAT_HEATMAP_SENSORS: True,
+                CONF_ENABLE_SSID_PASSWORD_SENSORS: True,
+            },
+        )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_ENABLE_SSID_PASSWORD_SENSORS] is True
 
 
 async def test_auto_discovery_is_off_by_default_and_saves_choice(

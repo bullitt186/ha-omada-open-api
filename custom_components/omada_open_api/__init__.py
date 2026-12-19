@@ -45,6 +45,7 @@ from .const import (
     CONF_DISCONNECT_TIMEOUT,
     CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS,
     CONF_ENABLE_GATEWAY_ACL_SWITCHES,
+    CONF_ENABLE_SSID_PASSWORD_SENSORS,
     CONF_ENABLE_THREAT_HEATMAP_SENSORS,
     CONF_ENABLE_VPN_SENSORS,
     CONF_ENABLE_WAN_SPEED_TEST,
@@ -90,6 +91,7 @@ from .registry_cleanup import (
     setup_stale_infra_device_pruning,
 )
 from .services import async_setup_services
+from .ssid_password import async_remove_change_store
 from .types import OmadaConfigEntry, OmadaRuntimeData
 
 if TYPE_CHECKING:
@@ -385,6 +387,9 @@ async def _async_create_site_coordinators(
             enable_vpn_status=entry.options.get(CONF_ENABLE_VPN_SENSORS, True),
             enable_radio_utilization=entry.options.get(
                 CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS, True
+            ),
+            enable_ssid_passwords=entry.options.get(
+                CONF_ENABLE_SSID_PASSWORD_SENSORS, False
             ),
         )
 
@@ -794,6 +799,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> bo
     # No need to manually remove it
 
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> None:
+    """Delete what the entry stored on disk once it is removed."""
+    await async_remove_change_store(hass, entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: OmadaConfigEntry) -> None:
