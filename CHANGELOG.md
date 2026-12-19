@@ -25,6 +25,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   @Ayuus in [#188](https://github.com/bullitt186/ha-omada-open-api/pull/188) and
   @Bjoern3003 in [#226](https://github.com/bullitt186/ha-omada-open-api/pull/226)).
 
+### Changed
+
+- The setup and options forms are built with probatio, Home Assistant's own
+  schema library; nothing changes for users.
+
 ### Fixed
 
 - HACS now names the real minimum Home Assistant version, 2026.10.0. The
