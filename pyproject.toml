@@ -228,6 +228,9 @@ exclude_lines = [
 # Mutation testing: `make mutate` (changed modules) or `make mutate-all`.
 source_paths = ["custom_components/omada_open_api/"]
 pytest_add_cli_args_test_selection = ["tests/"]
+# Files outside the sources and tests/ that the tests read; mutmut runs them
+# in mutants/ and copies only what it knows about.
+also_copy = ["hacs.json"]
 # test_exception_translations parses the integration source with ast; mutmut's
 # generated trampolines are not the real source, so the check cannot run on
 # mutants. The tests of developer scripts load them from scripts/, which
