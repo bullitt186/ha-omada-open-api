@@ -31,6 +31,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Development: mutation testing (`make mutate` and the weekly run) tests mutants
+  again; it stopped before the first one because `hacs.json` was not copied into
+  its working folder.
 - The *WLAN optimization* button now belongs to the Site device, next to the
   *WLAN optimization running* sensor, instead of no device. The button keeps its
   entity ID and history. Its name is now *WLAN optimization* without the site
