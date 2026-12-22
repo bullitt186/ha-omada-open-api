@@ -12,6 +12,8 @@ updates:
     ignore:
       - dependency-name: pytest
       - dependency-name: pytest-asyncio
+      # Follows Home Assistant's own constraint, see requirements_dev.txt.
+      - dependency-name: habluetooth
 
   - package-ecosystem: github-actions
     directory: /
