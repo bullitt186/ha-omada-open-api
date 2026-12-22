@@ -287,10 +287,11 @@ class OmadaWlanOptimizationButton(
         """Initialize the WLAN optimization button."""
         super().__init__(coordinator)
         self._attr_translation_key = "wlan_optimization"
-        self._attr_translation_placeholders = {
-            "site_name": coordinator.site_name,
-        }
         self._attr_unique_id = f"{DOMAIN}_{coordinator.entry_site_id}_wlan_optimization"
+        # Attach to the site device, like the WLAN optimization binary sensor.
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"site_{coordinator.entry_site_id}")},
+        )
 
     @property
     def available(self) -> bool:

@@ -31,6 +31,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- The *WLAN optimization* button now belongs to the Site device, next to the
+  *WLAN optimization running* sensor, instead of no device. The button keeps its
+  entity ID and history. Its name is now *WLAN optimization* without the site
+  name, which the device already carries; a name you set yourself stays
+  ([#280](https://github.com/bullitt186/ha-omada-open-api/issues/280)).
 - Development: the tests run again after the release of habluetooth 10; its
   version now follows Home Assistant's own constraint.
 - HACS now names the real minimum Home Assistant version, 2026.10.0. The

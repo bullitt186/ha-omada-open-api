@@ -59,7 +59,7 @@ output names the URL, the login and the config directory with the log
 ```bash
 curl -H "Authorization: Bearer $(cat <config directory>/token)" \
   -H "Content-Type: application/json" \
-  -d '{"entity_id": "button.main_office_wlan_optimization"}' \
+  -d '{"entity_id": "button.main_office_site_wlan_optimization"}' \
   http://127.0.0.1:8129/api/services/button/press
 ```
 
