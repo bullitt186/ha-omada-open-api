@@ -31,6 +31,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Development: agents run the tests of what they change while they work and
+  everything once at the end; the stop hook can leave out its fast check
+  (`AGENT_STOP_FAST_CHECK=off`).
 - Development: mutation testing (`make mutate` and the weekly run) tests mutants
   again; it stopped before the first one because `hacs.json` was not copied into
   its working folder.

@@ -42,7 +42,11 @@ run_check() {
     fi
 }
 
-if .venv/bin/python -c "import homeassistant" >/dev/null 2>&1; then
+# AGENT_STOP_FAST_CHECK=off: whoever started the agent runs the checks itself
+# afterwards (repo-kit ADR-0014). The secret scan below always runs.
+if [ "${AGENT_STOP_FAST_CHECK:-}" = off ]; then
+    :
+elif .venv/bin/python -c "import homeassistant" >/dev/null 2>&1; then
     run_check "ruff check" ruff check custom_components/ tests/
     run_check "ruff format" ruff format --check custom_components/ tests/
     run_check "mypy" mypy --config-file pyproject.toml custom_components/omada_open_api/
