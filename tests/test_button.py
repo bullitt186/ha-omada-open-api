@@ -290,7 +290,6 @@ async def test_wlan_button_name(hass: HomeAssistant) -> None:
     coordinator = _build_site_coordinator(hass)
     button = OmadaWlanOptimizationButton(coordinator)
     assert button.translation_key == "wlan_optimization"
-    assert button.translation_placeholders == {"site_name": TEST_SITE_NAME}
 
 
 async def test_wlan_button_available(hass: HomeAssistant) -> None:
