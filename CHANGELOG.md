@@ -27,6 +27,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Development: the tests run again after the release of habluetooth 10; its
+  version now follows Home Assistant's own constraint.
 - HACS now names the real minimum Home Assistant version, 2026.10.0. The
   integration has needed it since 1.12.1, while HACS still offered it for
   2026.1.0 and later; on an older release setup failed with an import error.
