@@ -167,6 +167,7 @@ It is distributed through HACS.
 | Fast check (before every commit, also the stop hook) | `ruff check custom_components/ tests/ && ruff format --check custom_components/ tests/ && mypy --config-file pyproject.toml custom_components/omada_open_api/ && pytest tests/ -x -q --tb=short -n auto` (what `scripts/agent-stop-check.sh` runs) |
 | Full check (before every pull request) | `make check` (Ruff, Pylint, strict mypy, pytest with coverage; mirrors CI) |
 | Mutation testing of changed code | `make mutate` (mutmut on the integration modules changed against `origin/main`; `make mutate-results` lists survivors) |
+| Try a change in a real Home Assistant without a controller | `.venv/bin/python -m tests.run_home_assistant` (mock controller, throwaway config; see "Trying a change without a controller" in `CONTRIBUTING.md`) |
 | Tests only | `make test` (stops at the first failure) or `pytest tests/test_<area>.py -x -v --tb=short` |
 
 CI additionally runs the HACS and hassfest validation, a secret scan and
@@ -207,6 +208,8 @@ in `requirements_dev.txt`; keep the declared Python compatibility aligned with
   translations, diagnostics, and quality-scale contract.
 - `tests/` — pytest suite for API, coordinators, config flow, and entity
   platforms.
+- `tests/mock_controller.py`, `tests/run_home_assistant.py` — stand-in for a
+  local controller, and a throwaway Home Assistant against it.
 - `scripts/check_coverage.sh` — pre-commit coverage gate (total baseline).
 - `scripts/check_module_coverage.sh` — per-module minimum (95%, Platinum
   `test-coverage`); run by the pre-commit gate and CI.

@@ -24,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   ([#145](https://github.com/bullitt186/ha-omada-open-api/issues/145); thanks
   @Ayuus in [#188](https://github.com/bullitt186/ha-omada-open-api/pull/188) and
   @Bjoern3003 in [#226](https://github.com/bullitt186/ha-omada-open-api/pull/226)).
+- For contributors: a mock controller and a command that starts a throwaway Home
+  Assistant against it, to try a change without an Omada controller (see
+  [CONTRIBUTING.md](CONTRIBUTING.md#trying-a-change-without-a-controller)). The
+  integration itself does not change.
 
 ### Fixed
 
