@@ -30,9 +30,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   Wi-Fi QR payload are attributes that are kept in memory only (not in the
   recorder, the restore state or backups)
   ([#250](https://github.com/bullitt186/ha-omada-open-api/issues/250)).
+- For contributors: a mock controller and a command that starts a throwaway Home
+  Assistant against it, to try a change without an Omada controller (see
+  [CONTRIBUTING.md](CONTRIBUTING.md#trying-a-change-without-a-controller)). The
+  integration itself does not change.
 
 ### Fixed
 
+- Development: committing from a git worktree no longer turns the repository into
+  a bare one; a test created its folder with git's hook variables set.
+- Development: agents run the tests of what they change while they work and
+  everything once at the end; the stop hook can leave out its fast check
+  (`AGENT_STOP_FAST_CHECK=off`).
+- Development: mutation testing (`make mutate` and the weekly run) tests mutants
+  again; it stopped before the first one because `hacs.json` was not copied into
+  its working folder.
+- The *WLAN optimization* button now belongs to the Site device, next to the
+  *WLAN optimization running* sensor, instead of no device. The button keeps its
+  entity ID and history. Its name is now *WLAN optimization* without the site
+  name, which the device already carries; a name you set yourself stays
+  ([#280](https://github.com/bullitt186/ha-omada-open-api/issues/280)).
+- Development: the tests run again after the release of habluetooth 10; its
+  version now follows Home Assistant's own constraint.
 - HACS now names the real minimum Home Assistant version, 2026.10.0. The
   integration has needed it since 1.12.1, while HACS still offered it for
   2026.1.0 and later; on an older release setup failed with an import error.

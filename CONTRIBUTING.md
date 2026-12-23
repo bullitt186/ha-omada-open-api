@@ -39,6 +39,50 @@ pytest tests/ -v
 pytest tests/ --cov=custom_components.omada_open_api --cov-report=html
 ```
 
+### Trying a change without a controller
+
+`tests/mock_controller.py` stands in for a local Omada controller, with one site,
+gateway, switch and access point and two clients. This starts a throwaway Home
+Assistant with the integration of your working tree and a ready config entry
+against it, and lists the integration's devices and entities with their states:
+
+```bash
+.venv/bin/python -m tests.run_home_assistant
+```
+
+It runs until you stop it (Ctrl+C); `--once` exits after the listing, with status 1
+if the setup failed or the log shows problems. The first start takes longer, because
+Home Assistant installs the packages of its core integrations into `.venv`. The
+output names the URL, the login and the config directory with the log
+(`output.log`) and an API token (`token`), for example to press a button:
+
+```bash
+curl -H "Authorization: Bearer $(cat <config directory>/token)" \
+  -H "Content-Type: application/json" \
+  -d '{"entity_id": "button.main_office_site_wlan_optimization"}' \
+  http://127.0.0.1:8129/api/services/button/press
+```
+
+Changes made through Home Assistant show in later polls (devices every 30 seconds).
+To see how the integration copes with errors, let the requests that match a
+regular expression on `METHOD /path` fail, with an Omada error code
+(`error_code`), an HTTP status (`status`) or a delay in seconds (`delay`; the
+integration gives up after 30):
+
+```bash
+curl -d '{"path": "PUT .*/led$", "error_code": -1005}' http://127.0.0.1:8043/mock/fail
+curl -X DELETE http://127.0.0.1:8043/mock/fail
+```
+
+`--fail '<the same JSON>'` sets a failure before Home Assistant starts. The mock
+alone starts with `python -m tests.mock_controller`.
+
+The mock answers a request it does not know with error code -1600, logs it as
+`UNKNOWN`, and the listing names it. Not covered: application traffic, Fusion web
+login, custom-mode ACL rules and VPN peers (always empty). When the integration
+starts to use a new endpoint, add it to the mock with a payload from the tests; a
+mock is no proof of what a real controller answers.
+
 ## Submitting a Pull Request
 
 1. For a feature or behaviour change, open an issue first and wait until the

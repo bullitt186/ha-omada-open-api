@@ -65,6 +65,8 @@ with them. A one-test-at-a-time red/green cycle is not required.
   that something was called.
 - Tests are fast, deterministic and offline. A flaky test is a bug to fix, not to
   re-run.
+- While you work, run only the tests of what you change; run everything once when
+  you believe you are done. Do not repeat a green run on unchanged files.
 - Changing an expected value in an existing test needs a reason in the commit
   message that names the source of the new value.
 - Coverage shows what ran, not whether a test notices a wrong result. Run mutation
@@ -72,8 +74,8 @@ with them. A one-test-at-a-time red/green cycle is not required.
   not only new functions (see Commands below); kill a surviving mutant
   with a test, or say in the pull request why it is equivalent. Without a
   mutation tool, mutate by hand: for each changed branch or condition, break it
-  (invert, drop, return a constant), run the tests, revert, and list each mutant
-  with its result in the pull request. Reasoning about mutants without running
+  (invert, drop, return a constant), run the tests that cover it, revert, and list
+  each mutant with its result in the pull request. Reasoning about mutants without running
   them does not count.
 - Do not weaken lint rules, thresholds or checks to make a change pass; fix the
   code. A justified exception gets a comment next to it and a note in the commit
@@ -113,8 +115,9 @@ request; releases and tags follow the
 
 ### Before you open the pull request
 
-- Run the repository's **fast check** before every commit and the **full check**
-  when your change can affect what it covers (see Commands below). Both must pass.
+- Run the repository's **fast check** before you commit finished work and the
+  **full check** when your change can affect what it covers (see Commands below).
+  Both must pass.
 - Merge or rebase onto the current default branch and run the checks again.
 - Fill in the pull request template completely; tick only what you did and say
   why anything stays unticked.
@@ -167,6 +170,7 @@ It is distributed through HACS.
 | Fast check (before every commit, also the stop hook) | `ruff check custom_components/ tests/ && ruff format --check custom_components/ tests/ && mypy --config-file pyproject.toml custom_components/omada_open_api/ && pytest tests/ -x -q --tb=short -n auto` (what `scripts/agent-stop-check.sh` runs) |
 | Full check (before every pull request) | `make check` (Ruff, Pylint, strict mypy, pytest with coverage; mirrors CI) |
 | Mutation testing of changed code | `make mutate` (mutmut on the integration modules changed against `origin/main`; `make mutate-results` lists survivors) |
+| Try a change in a real Home Assistant without a controller | `.venv/bin/python -m tests.run_home_assistant` (mock controller, throwaway config; see "Trying a change without a controller" in `CONTRIBUTING.md`) |
 | Tests only | `make test` (stops at the first failure) or `pytest tests/test_<area>.py -x -v --tb=short` |
 
 CI additionally runs the HACS and hassfest validation, a secret scan and
@@ -207,6 +211,8 @@ in `requirements_dev.txt`; keep the declared Python compatibility aligned with
   translations, diagnostics, and quality-scale contract.
 - `tests/` — pytest suite for API, coordinators, config flow, and entity
   platforms.
+- `tests/mock_controller.py`, `tests/run_home_assistant.py` — stand-in for a
+  local controller, and a throwaway Home Assistant against it.
 - `scripts/check_coverage.sh` — pre-commit coverage gate (total baseline).
 - `scripts/check_module_coverage.sh` — per-module minimum (95%, Platinum
   `test-coverage`); run by the pre-commit gate and CI.

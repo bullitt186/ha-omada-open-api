@@ -748,7 +748,7 @@
                 "name": "Reconnect"
             },
             "wlan_optimization": {
-                "name": "{site_name} WLAN optimization"
+                "name": "WLAN optimization"
             },
             "locate": {
                 "name": "Locate"
