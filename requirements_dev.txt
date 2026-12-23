@@ -5,6 +5,9 @@ pytest-asyncio>=1.4.0
 # only produces bumps that cannot be installed. Keep the homeassistant pin in
 # .pre-commit-config.yaml in step with this version.
 pytest-homeassistant-custom-component==0.13.375
+# Not pinned by the line above, but its fixtures patch habluetooth internals.
+# Take the version from homeassistant/package_constraints.txt of that release.
+habluetooth==7.1.2
 pytest-cov>=7.1.0
 pytest-timeout>=2.4.0
 pytest-xdist>=3.8.0

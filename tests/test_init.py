@@ -737,6 +737,65 @@ async def test_setup_entry_single_site_fallback(
     assert entry.runtime_data.client_coordinators == []
 
 
+@pytest.mark.parametrize(
+    "selected_site",
+    [
+        pytest.param(TEST_SITE_ID, id="listed_site"),
+        # The only site of a Fusion gateway answers under another ID than stored.
+        pytest.param("old_fusion_site", id="single_site_fallback"),
+    ],
+)
+async def test_wlan_optimization_button_belongs_to_site_device(
+    hass: HomeAssistant, selected_site: str
+) -> None:
+    """The WLAN optimization button shares the Site device (GH #280).
+
+    A button registered by an earlier version without a device keeps its
+    entity ID and moves to the Site device.
+    """
+    entry = _build_entry(
+        hass,
+        data_overrides={
+            CONF_SELECTED_SITES: [selected_site],
+            CONF_AUTH_MODE: AUTH_MODE_WEB_SESSION,
+            CONF_CONTROLLER_TYPE: CONTROLLER_TYPE_FUSION,
+            CONF_USERNAME: "admin",
+            CONF_PASSWORD: "secret",
+        },
+    )
+    entity_reg = er.async_get(hass)
+    unique_id = f"omada_open_api_{selected_site}_wlan_optimization"
+    existing = entity_reg.async_get_or_create(
+        "button",
+        DOMAIN,
+        unique_id,
+        config_entry=entry,
+        suggested_object_id="existing_wlan_optimization",
+    )
+    patcher, _mock_client = _patch_api_client(api_url=TEST_API_URL)
+
+    with patcher:
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert (
+        entity_reg.async_get_entity_id("button", DOMAIN, unique_id)
+        == existing.entity_id
+    )
+    button = entity_reg.async_get(existing.entity_id)
+    sensor_id = entity_reg.async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{selected_site}_wlan_optimization_running"
+    )
+    assert sensor_id is not None
+    assert button.device_id is not None
+    assert button.device_id == entity_reg.async_get(sensor_id).device_id
+    site_device = dr.async_get(hass).async_get(button.device_id)
+    assert site_device.identifiers == {(DOMAIN, f"site_{selected_site}")}
+    # The device carries the site name, so the entity name must not repeat it.
+    state = hass.states.get(existing.entity_id)
+    assert state.attributes["friendly_name"] == f"{site_device.name} WLAN optimization"
+
+
 # ---------------------------------------------------------------------------
 # Threat heatmap coordinator setup
 # ---------------------------------------------------------------------------

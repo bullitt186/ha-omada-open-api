@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import tomllib
 
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 
-HACS_JSON = Path(__file__).parent.parent / "hacs.json"
+ROOT = Path(__file__).parent.parent
+HACS_JSON = ROOT / "hacs.json"
 
 
 def test_hacs_minimum_is_the_tested_release() -> None:
@@ -19,3 +21,9 @@ def test_hacs_minimum_is_the_tested_release() -> None:
     """
     minimum = json.loads(HACS_JSON.read_text(encoding="utf-8"))["homeassistant"]
     assert minimum == f"{MAJOR_VERSION}.{MINOR_VERSION}.0"
+
+
+def test_mutmut_copies_hacs_json() -> None:
+    """Mutation testing runs the tests in mutants/, which needs hacs.json too."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert HACS_JSON.name in pyproject["tool"]["mutmut"].get("also_copy", [])
