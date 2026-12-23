@@ -31,6 +31,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Development: committing from a git worktree no longer turns the repository into
+  a bare one; a test created its folder with git's hook variables set.
 - Development: agents run the tests of what they change while they work and
   everything once at the end; the stop hook can leave out its fast check
   (`AGENT_STOP_FAST_CHECK=off`).
