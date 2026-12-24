@@ -37,6 +37,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   JSON. Other controllers are served as before
   ([#292](https://github.com/bullitt186/ha-omada-open-api/issues/292), thanks to
   @nareso for the report).
+- The *WLAN optimization running* sensor was always unavailable, because the
+  integration asked for the status at an address controllers do not know. It now
+  shows whether an optimization is running
+  ([#280](https://github.com/bullitt186/ha-omada-open-api/issues/280), thanks to
+  @nareso for finding the right address).
 - Development: committing from a git worktree no longer turns the repository into
   a bare one; a test created its folder with git's hook variables set.
 - Development: agents run the tests of what they change while they work and

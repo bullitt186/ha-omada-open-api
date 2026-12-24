@@ -186,8 +186,7 @@ async def test_api_get_wlan_optimization_status_calls_correct_url() -> None:
     assert result == expected_result
     mock_req.assert_called_once()
     call_url = mock_req.call_args[0][1]
-    assert "radio-frequency-planning/result" in call_url
-    assert "site_001" in call_url
+    assert call_url.endswith("/sites/site_001/rfPlanning/result")
 
 
 # ---------------------------------------------------------------------------
