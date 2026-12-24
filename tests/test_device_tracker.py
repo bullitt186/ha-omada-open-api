@@ -273,6 +273,42 @@ async def test_extra_attrs_wired_has_no_band(hass: HomeAssistant) -> None:
     assert "channel" not in attrs
 
 
+async def test_extra_attrs_wireless_link_rates(hass: HomeAssistant) -> None:
+    """Wireless clients expose their link rates in Mbit/s (controller: Kbit/s)."""
+    data = process_client(SAMPLE_CLIENT_WIRELESS)
+    tracker = _create_tracker(hass, WIRELESS_MAC, {WIRELESS_MAC: data})
+    attrs = tracker.extra_state_attributes
+    assert attrs["tx_rate"] == 433.0
+    assert attrs["rx_rate"] == 866.0
+
+
+async def test_extra_attrs_link_rate_boundaries(hass: HomeAssistant) -> None:
+    """Preserve low rates, fractional Mbps and reject boolean rates."""
+    data = process_client({**SAMPLE_CLIENT_WIRELESS, "rxRate": 1000, "txRate": 72222})
+    tracker = _create_tracker(hass, WIRELESS_MAC, {WIRELESS_MAC: data})
+    attrs = tracker.extra_state_attributes
+    assert attrs["rx_rate"] == 1.0
+    assert attrs["tx_rate"] == 72.2
+
+    data = process_client({**SAMPLE_CLIENT_WIRELESS, "txRate": True})
+    tracker = _create_tracker(hass, WIRELESS_MAC, {WIRELESS_MAC: data})
+    assert "tx_rate" not in tracker.extra_state_attributes
+
+
+async def test_extra_attrs_link_rates_omitted_when_unreported(
+    hass: HomeAssistant,
+) -> None:
+    """A missing or zero link rate is not exposed; wired clients have none."""
+    data = process_client({**SAMPLE_CLIENT_WIRELESS, "txRate": 0, "rxRate": None})
+    tracker = _create_tracker(hass, WIRELESS_MAC, {WIRELESS_MAC: data})
+    attrs = tracker.extra_state_attributes
+    assert "tx_rate" not in attrs
+    assert "rx_rate" not in attrs
+    wired = process_client({**SAMPLE_CLIENT_WIRED, "txRate": 1_000_000})
+    tracker = _create_tracker(hass, WIRED_MAC, {WIRED_MAC: wired})
+    assert "tx_rate" not in tracker.extra_state_attributes
+
+
 async def test_extra_attrs_missing_client(hass: HomeAssistant) -> None:
     """Test extra attributes returns empty dict for missing client."""
     tracker = _create_tracker(hass, WIRELESS_MAC, {})

@@ -103,7 +103,7 @@ If PoE switching still fails, the error code tells you where to look:
 
 ## Token Errors
 
-Token refresh is fully automatic: OAuth2 tokens refresh 5 minutes before expiry, and an expired or rejected refresh token (including `-1001 Invalid request parameters`) triggers full re-authentication via client credentials. If you see persistent token errors in logs, authentication itself has failed (raising `ConfigEntryAuthFailed`) — use the **Reauthenticate** flow to obtain fresh credentials.
+Token refresh is fully automatic: OAuth2 tokens refresh 5 minutes before expiry, and an expired or rejected refresh token (including `-1001 Invalid request parameters`) triggers full re-authentication via client credentials. Controllers differ in the body they accept for the refresh: the integration sends it form-encoded and, if the controller answers that this Content-Type is not supported, sends it once more as JSON and keeps using JSON until Home Assistant restarts or the integration is reloaded. If you see persistent token errors in logs, authentication itself has failed (raising `ConfigEntryAuthFailed`) — use the **Reauthenticate** flow to obtain fresh credentials.
 
 Version 1.10.1 sent the refresh request in a format that controllers reject with `-1001`, which required a manual reauthentication roughly every two hours. Update to 1.11.0 or later.
 

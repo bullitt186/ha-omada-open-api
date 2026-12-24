@@ -64,6 +64,25 @@ PARALLEL_UPDATES = 0
 _STATUS_DISCONNECTED = 0
 
 
+def _link_rate_attributes(client: dict[str, Any]) -> dict[str, float]:
+    """Return the client's negotiated Wi-Fi link rates in Mbit/s.
+
+    The controller reports ``txRate``/``rxRate`` in Kbit/s. A rate of 0 means
+    the controller has no current value and is left out, like any other
+    unreported field.
+    """
+    attrs: dict[str, float] = {}
+    for key in ("tx_rate", "rx_rate"):
+        value = client.get(key)
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and value > 0
+        ):
+            attrs[key] = round(value / 1000, 1)
+    return attrs
+
+
 @dataclass(frozen=True, slots=True)
 class AutoDiscoveryFilter:
     """Options controlling which cached clients become auto trackers."""
@@ -583,6 +602,7 @@ class OmadaAutoClientTracker(BaseScannerEntity):
                     value = client.get(key)
                     if isinstance(value, (int, float)) and not isinstance(value, bool):
                         attrs[attr] = value
+                attrs.update(_link_rate_attributes(client))
         return attrs
 
 
@@ -829,6 +849,7 @@ class OmadaClientTracker(
                 attrs["band"] = band
             if client.get("channel") is not None:
                 attrs["channel"] = client["channel"]
+            attrs.update(_link_rate_attributes(client))
         return attrs
 
     @callback
