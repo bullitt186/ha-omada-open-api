@@ -26,13 +26,19 @@ distributed through HACS. See the [README](../README.md#about).
 - Lovelace cards and other frontend code: the integration is backend-only; the threat heatmap is
   visualised by the separate `ha-world-heatmap-card` repository.
 - Omada Cloud Essentials (free tier): it has no Open API, so the integration cannot support it.
-- Anything else: Open: to be decided by the maintainer.
+- Cameras and video recorders of the Omada family, for now: the maintainer has none to test with.
+- Administration of the controller: creating or changing networks, WLANs, profiles or rules. Switching something that exists
+  on and off stays in scope.
+- Further credentials in entity states or attributes. The opt-in SSID key sensors
+  ([#250](https://github.com/bullitt186/ha-omada-open-api/issues/250)) are the one exception.
+- Settings for one kind of network or certificate setup. The path to a private CA file
+  ([#257](https://github.com/bullitt186/ha-omada-open-api/issues/257)) is the one exception.
 
 ## Direction
 
-Feature requests are tracked as
-[issues with the `enhancement` label](https://github.com/bullitt186/ha-omada-open-api/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement).
-Beyond that: Open: to be decided by the maintainer.
+A reliable core ([ADR-0007](adr/0007-direction-a-reliable-core.md)): monitoring and the common switches work on every supported
+controller, setup is simple, and new Home Assistant and Omada versions do not break it. Bugs and compatibility come first. A
+new entity or option needs a benefit for many users, not for one setup.
 
 ## Principles
 
