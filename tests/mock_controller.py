@@ -238,7 +238,7 @@ class MockController:
             f"PATCH v1/{ssids}/{{id}}/update-basic-config": (
                 lambda request, body: self._ssid(request, body).update(body)
             ),
-            f"GET v1/{SITE}/radio-frequency-planning/result": self._optimization,
+            f"GET v1/{SITE}/rfPlanning/result": self._optimization,
             f"POST v1/{SITE}/cmd/rfPlanning/rrmOptimization": self._optimize,
             # Switch
             f"GET v1/{SITE}/dashboard/poe-usage": fixed([SAMPLE_POE_USAGE]),
