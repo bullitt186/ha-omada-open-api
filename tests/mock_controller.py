@@ -67,6 +67,13 @@ Handler = Callable[[web.Request, Json], Any]
 # Assumption: how long an optimization runs. Longer than one device poll, so
 # Home Assistant sees the running state.
 OPTIMIZATION_SECONDS = 90
+# What controller 6.4.0.53 (RC) answers to a form-encoded refresh (GH #292).
+FORM_UNSUPPORTED_MSG = (
+    "Invalid request parameters. Content-Type "
+    "'application/x-www-form-urlencoded;charset=UTF-8' is not supported; "
+    "supported: application/json, application/yaml, application/*+json; "
+    "send no request body if the endpoint does not need one."
+)
 WLAN_ID = "wlan_001"
 SITE = f"sites/{TEST_SITE_ID}"
 AP, SWITCH, GATEWAY = (
@@ -102,7 +109,12 @@ def _page(rows: list[Json], params: Any) -> Json:
 class MockController:
     """State and request handlers of the mock."""
 
-    def __init__(self) -> None:
+    def __init__(self, refresh_body: str = "form") -> None:
+        # The body the refresh_token grant takes: "form" (GH #63), "json"
+        # (GH #292) or "none", which refuses both.
+        self.refresh_body = refresh_body
+        # (grant type, Content-Type) of every token request.
+        self.token_requests: list[tuple[str, str]] = []
         self.unknown_requests: list[str] = []
         self.failures: list[Json] = []
         self._tokens = {TEST_ACCESS_TOKEN}
@@ -226,7 +238,7 @@ class MockController:
             f"PATCH v1/{ssids}/{{id}}/update-basic-config": (
                 lambda request, body: self._ssid(request, body).update(body)
             ),
-            f"GET v1/{SITE}/radio-frequency-planning/result": self._optimization,
+            f"GET v1/{SITE}/rfPlanning/result": self._optimization,
             f"POST v1/{SITE}/cmd/rfPlanning/rrmOptimization": self._optimize,
             # Switch
             f"GET v1/{SITE}/dashboard/poe-usage": fixed([SAMPLE_POE_USAGE]),
@@ -359,9 +371,17 @@ class MockController:
 
     async def _token(self, request: web.Request) -> web.Response:
         """Issue tokens for both grants auth.py uses."""
-        if request.query.get("grant_type") == "refresh_token":
-            # A JSON body is rejected here, only form data is accepted (GH #63).
-            data: Any = await request.post()
+        grant_type = request.query.get("grant_type", "")
+        self.token_requests.append((grant_type, request.content_type))
+        if grant_type == "refresh_token":
+            data: Any
+            if request.content_type == "application/json":
+                # Controllers of the "form" kind reject a JSON body (GH #63).
+                data = await request.json() if self.refresh_body == "json" else {}
+            elif self.refresh_body == "form":
+                data = await request.post()
+            else:
+                return self._error(-1001, FORM_UNSUPPORTED_MSG)
             if "refresh_token" not in data:
                 return self._error(-1001, "Invalid request parameters.")
             if data["refresh_token"] not in self._refresh_tokens:
