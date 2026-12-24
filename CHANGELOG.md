@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- Client trackers of wireless clients expose the negotiated link rates
+  `tx_rate` and `rx_rate` in Mbit/s (the controller's `txRate`/`rxRate`), so
+  cards can show the TX/RX link speed of clients behind an access point. An
+  unreported or zero rate is left out
+  ([#272](https://github.com/bullitt186/ha-omada-open-api/issues/272)).
 - Per-band sensors for the actual channel, channel width and TX power (dBm) of
   each access point radio, disabled by default and controlled by the *Radio
   utilization sensors* option; no additional controller requests
