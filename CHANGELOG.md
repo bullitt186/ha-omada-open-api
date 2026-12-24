@@ -31,6 +31,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Controllers that accept only JSON for the token refresh (seen on 6.4.0.53 RC)
+  no longer refuse every refresh and force a new login: when the controller says
+  that the form-encoded request is not supported, the integration sends it as
+  JSON. Other controllers are served as before
+  ([#292](https://github.com/bullitt186/ha-omada-open-api/issues/292), thanks to
+  @nareso for the report).
 - Development: committing from a git worktree no longer turns the repository into
   a bare one; a test created its folder with git's hook variables set.
 - Development: agents run the tests of what they change while they work and
