@@ -96,9 +96,7 @@ class OmadaSsidQrImage(ImageEntity):
         self._ssid_id = ssid_id
         self._site_device_id = f"site_{coordinator.entry_site_id}"
         ssid = self._ssid
-        self._attr_translation_placeholders = {
-            "ssid_name": ssid.get("ssid") or ssid_id
-        }
+        self._attr_translation_placeholders = {"ssid_name": ssid.get("ssid") or ssid_id}
         self._attr_unique_id = (
             f"omada_open_api_{coordinator.entry_site_id}_ssid_{ssid_id}_wifi_qr"
         )
