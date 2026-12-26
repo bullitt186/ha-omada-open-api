@@ -5,11 +5,13 @@ from __future__ import annotations
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
-import segno
 from homeassistant.components.image import ImageEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
+
+import segno
 
 from .const import CONF_ENABLE_SSID_PASSWORD_SENSORS, DOMAIN
 from .ssid_password import wifi_qr
@@ -18,12 +20,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.device_registry import DeviceInfo
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .coordinator import OmadaSiteCoordinator
-
     from .types import OmadaConfigEntry
+
+    from .coordinator import OmadaSiteCoordinator
 
 
 def wifi_qr_payload(ssid: Mapping[str, Any]) -> str | None:
