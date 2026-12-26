@@ -34,7 +34,11 @@ from custom_components.omada_open_api.const import (
     DOMAIN,
 )
 from custom_components.omada_open_api.coordinator import OmadaSiteCoordinator
-from custom_components.omada_open_api.image import OmadaSsidQrImage, wifi_qr_payload
+from custom_components.omada_open_api.image import (
+    OmadaSsidQrImage,
+    async_setup_entry as async_setup_image_entry,
+    wifi_qr_payload,
+)
 from custom_components.omada_open_api.ssid_password import (
     FINGERPRINT_ROUNDS,
     OmadaSsidPasswordSensor,
@@ -278,6 +282,80 @@ async def test_qr_image_is_private_png_entity(hass: HomeAssistant) -> None:
     assert isinstance(png, bytes)
     assert png.startswith(bytes.fromhex("89504e470d0a1a0a"))
     assert "guestpass" not in str(image.state_attributes)
+
+
+async def test_qr_image_setup_adds_each_ssid_once(hass: HomeAssistant) -> None:
+    """The image platform adds current SSIDs and later additions once."""
+    coordinator = _site_coordinator(hass, {"ssid_guest": _entry({})})
+    entry = MagicMock()
+    entry.options = {CONF_ENABLE_SSID_PASSWORD_SENSORS: True}
+    entry.runtime_data.coordinators = {"site": coordinator}
+    entry.async_on_unload = MagicMock()
+    entry.async_on_unload.return_value = None
+    add = MagicMock()
+
+    await async_setup_image_entry(hass, entry, add)
+    assert add.call_count == 1
+    assert add.call_args.args[0][0]._ssid_id == "ssid_guest"
+    entry.async_on_unload.assert_called_once()
+    listener = coordinator.async_add_listener.call_args.args[0]
+
+    coordinator.data = {
+        "ssid_passwords": {
+            "ssid_guest": _entry({}),
+            "ssid_main": _entry({"ssid": "Home"}),
+        }
+    }
+    listener()
+    listener()
+    assert add.call_count == 2
+    assert [entity._ssid_id for entity in add.call_args.args[0]] == ["ssid_main"]
+
+
+async def test_qr_image_setup_skips_when_disabled(hass: HomeAssistant) -> None:
+    """The disabled option creates no image entities or listeners."""
+    coordinator = _site_coordinator(hass, {"ssid_guest": _entry({})})
+    entry = MagicMock()
+    entry.options = {}
+    entry.runtime_data.coordinators = {"site": coordinator}
+    add = MagicMock()
+
+    await async_setup_image_entry(hass, entry, add)
+    add.assert_not_called()
+    coordinator.async_add_listener.assert_not_called()
+
+
+async def test_qr_image_updates_cache_and_unsubscribes(hass: HomeAssistant) -> None:
+    """Coordinator updates refresh image timestamps and removal cleans up."""
+    coordinator = _site_coordinator(hass, {"ssid_guest": _entry({})})
+    unsubscribe = MagicMock()
+    coordinator.async_add_listener.return_value = unsubscribe
+    image = OmadaSsidQrImage(coordinator, "ssid_guest")
+    image.hass = hass
+    image.entity_id = "image.home_guest_wifi_qr"
+    image.async_write_ha_state = MagicMock()  # type: ignore[method-assign]
+
+    await image.async_added_to_hass()
+    first = image.image_last_updated
+    image._cached_image = b"cached"
+    image._handle_coordinator_update()
+    assert image._cached_image is None
+    assert image.image_last_updated >= first
+    image.async_write_ha_state.assert_called_once()  # type: ignore[attr-defined]
+
+    await image.async_will_remove_from_hass()
+    unsubscribe.assert_called_once()
+
+
+def test_qr_image_unavailable_without_supported_data(hass: HomeAssistant) -> None:
+    """Unsupported/missing security details do not yield an image."""
+    coordinator = _site_coordinator(hass, {"ssid_guest": {"ssid": "Home"}})
+    image = OmadaSsidQrImage(coordinator, "ssid_guest")
+    assert image.available is False
+    assert image.image() is None
+    coordinator.last_update_success = False
+    coordinator.data = {"ssid_passwords": {"ssid_guest": _entry({})}}
+    assert image.available is False
 
 
 def test_wifi_qr_formats() -> None:
