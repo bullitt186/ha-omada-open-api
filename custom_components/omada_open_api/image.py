@@ -60,25 +60,31 @@ async def async_setup_entry(
         return
 
     for coordinator in entry.runtime_data.coordinators.values():
-        known: set[str] = set()
+        listener = _make_listener(coordinator, async_add_entities)
+        listener()
+        entry.async_on_unload(coordinator.async_add_listener(listener))
 
-        @callback
-        def _add_new(
-            coord: OmadaSiteCoordinator = coordinator,
-            known_ids: set[str] = known,
-        ) -> None:
-            passwords = (coord.data or {}).get("ssid_passwords", {})
-            new = [
-                OmadaSsidQrImage(coord, ssid_id)
-                for ssid_id in passwords
-                if ssid_id not in known_ids
-            ]
-            known_ids.update(passwords)
-            if new:
-                async_add_entities(new)
 
-        _add_new()
-        entry.async_on_unload(coordinator.async_add_listener(_add_new))
+def _make_listener(
+    coordinator: OmadaSiteCoordinator,
+    async_add_entities: AddEntitiesCallback,
+) -> Callable[[], None]:
+    """Return a listener that adds an image for each newly read SSID."""
+    known: set[str] = set()
+
+    @callback
+    def _add_new() -> None:
+        passwords = (coordinator.data or {}).get("ssid_passwords", {})
+        new = [
+            OmadaSsidQrImage(coordinator, ssid_id)
+            for ssid_id in passwords
+            if ssid_id not in known
+        ]
+        known.update(passwords)
+        if new:
+            async_add_entities(new)
+
+    return _add_new
 
 
 class OmadaSsidQrImage(ImageEntity):
