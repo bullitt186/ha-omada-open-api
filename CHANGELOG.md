@@ -36,6 +36,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- A Fusion gateway that ends the web session, for example after a restart of the
+  gateway, no longer leaves the integration failing until it is reloaded: the
+  integration logs in again and repeats the request
+  ([#300](https://github.com/bullitt186/ha-omada-open-api/pull/300)).
 - Controllers that accept only JSON for the token refresh (seen on 6.4.0.53 RC)
   no longer refuse every refresh and force a new login: when the controller says
   that the form-encoded request is not supported, the integration sends it as

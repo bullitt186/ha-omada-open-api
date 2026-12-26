@@ -136,8 +136,9 @@ class OmadaApiClient:
     ) -> dict[str, Any]:
         """Make an authenticated API request with automatic token renewal.
 
-        Handles HTTP 401 and API error codes -44112 (token expired) and
-        -44113 (token invalid) by refreshing the token and retrying once.
+        Handles HTTP 401 and API error codes -44112 (token expired), -44113
+        (token invalid) and -1200 (logged out, how a Fusion gateway reports an
+        ended web session) by refreshing the token and retrying once.
 
         Args:
             method: HTTP method ("get", "post", or "put")
@@ -205,7 +206,7 @@ class OmadaApiClient:
                     error_code = result.get("errorCode")
 
                     # Token-related errors: refresh and retry
-                    if error_code in (-44112, -44113):
+                    if error_code in (-44112, -44113, -1200):
                         if attempt == 0:
                             _LOGGER.info(
                                 "API returned token error %s: %s, refreshing "
