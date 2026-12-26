@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- Client trackers of wireless clients expose the negotiated link rates
+  `tx_rate` and `rx_rate` in Mbit/s (the controller's `txRate`/`rxRate`), so
+  cards can show the TX/RX link speed of clients behind an access point. An
+  unreported or zero rate is left out
+  ([#272](https://github.com/bullitt186/ha-omada-open-api/issues/272)).
 - Per-band sensors for the actual channel, channel width and TX power (dBm) of
   each access point radio, disabled by default and controlled by the *Radio
   utilization sensors* option; no additional controller requests
@@ -37,6 +42,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Controllers that accept only JSON for the token refresh (seen on 6.4.0.53 RC)
+  no longer refuse every refresh and force a new login: when the controller says
+  that the form-encoded request is not supported, the integration sends it as
+  JSON. Other controllers are served as before
+  ([#292](https://github.com/bullitt186/ha-omada-open-api/issues/292), thanks to
+  @nareso for the report).
+- The *WLAN optimization running* sensor was always unavailable, because the
+  integration asked for the status at an address controllers do not know. It now
+  shows whether an optimization is running
+  ([#280](https://github.com/bullitt186/ha-omada-open-api/issues/280), thanks to
+  @nareso for finding the right address).
 - Development: committing from a git worktree no longer turns the repository into
   a bare one; a test created its folder with git's hook variables set.
 - Development: agents run the tests of what they change while they work and

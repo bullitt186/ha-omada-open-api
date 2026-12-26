@@ -1602,7 +1602,7 @@ class OmadaApiClient:
         """
         url = (
             f"{self._api_url}/openapi/v1/{self._omada_id}"
-            f"/sites/{site_id}/radio-frequency-planning/result"
+            f"/sites/{site_id}/rfPlanning/result"
         )
         _LOGGER.debug("Fetching WLAN optimization status for site %s", site_id)
         result = await self._authenticated_request("get", url)

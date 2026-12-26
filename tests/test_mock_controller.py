@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
 import datetime as dt
+import logging
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import aiohttp
 from aiohttp.test_utils import TestServer
@@ -34,7 +35,7 @@ from .conftest import (
     TEST_REFRESH_TOKEN,
     TEST_SITE_ID,
 )
-from .mock_controller import MockController
+from .mock_controller import FORM_UNSUPPORTED_MSG, MockController
 
 SITE = TEST_SITE_ID
 AP = SAMPLE_DEVICE_AP["mac"]
@@ -424,3 +425,154 @@ async def test_token_flow(
     assert await refresh_error("old", "data") == -44114
     # GH #63: a refresh with a JSON body is rejected.
     assert await refresh_error(TEST_REFRESH_TOKEN, "json") == -1001
+
+
+FORM = ("refresh_token", "application/x-www-form-urlencoded")
+JSON = ("refresh_token", "application/json")
+LOGIN = ("client_credentials", "application/json")
+
+
+@pytest.mark.parametrize(
+    ("kind", "first", "later", "body_used"),
+    [
+        # GH #63: one form-encoded request each time.
+        ("form", [FORM], [FORM], "form-encoded"),
+        # GH #292: refused once, then JSON straight away.
+        ("json", [FORM, JSON], [JSON], "JSON"),
+    ],
+)
+async def test_refresh_uses_the_body_the_controller_takes(
+    mock: MockController,
+    make_client: MakeClient,
+    caplog: pytest.LogCaptureFixture,
+    kind: str,
+    first: list[tuple[str, str]],
+    later: list[tuple[str, str]],
+    body_used: str,
+) -> None:
+    """No login is needed, and a new instance starts with form data again."""
+    caplog.set_level(logging.DEBUG, "custom_components.omada_open_api")
+    mock.refresh_body = kind
+    persist = AsyncMock()
+    client = make_client(token_update_callback=persist)
+
+    for expected in (first, later, later):
+        mock.token_requests.clear()
+        await client._auth.handle_auth_failure()
+        assert mock.token_requests == expected
+
+    assert await client.get_sites()
+    assert persist.await_count == 3
+    assert f"Token refresh succeeded with a {body_used} body" in caplog.text
+    assert "falling back" not in caplog.text
+
+    mock.token_requests.clear()
+    await make_client()._auth.handle_auth_failure()
+    assert mock.token_requests[0] == FORM
+
+
+@pytest.mark.parametrize(
+    ("kind", "refresh_token", "requests", "code"),
+    [
+        # Neither body is accepted.
+        ("none", TEST_REFRESH_TOKEN, [FORM, JSON, LOGIN], -1001),
+        # The body is fine, the refresh token is not.
+        ("json", "old-secret-token", [FORM, JSON, LOGIN], -44114),
+        # Refused for another reason: no JSON try.
+        ("form", "old-secret-token", [FORM, LOGIN], -44114),
+    ],
+)
+async def test_refused_refresh_falls_back_to_one_login(
+    mock: MockController,
+    make_client: MakeClient,
+    caplog: pytest.LogCaptureFixture,
+    kind: str,
+    refresh_token: str,
+    requests: list[tuple[str, str]],
+    code: int,
+) -> None:
+    """Each refresh tries form data first, as no JSON refresh has worked."""
+    caplog.set_level(logging.DEBUG, "custom_components.omada_open_api")
+    mock.refresh_body = kind
+    client = make_client(refresh_token=refresh_token)
+
+    await client._auth.handle_auth_failure()
+
+    assert mock.token_requests == requests
+    assert await client.get_sites()
+    assert f"Token refresh failed (error {code}: " in caplog.text
+    assert TEST_CLIENT_SECRET not in caplog.text
+    assert refresh_token not in caplog.text
+
+    if kind == "none":
+        mock.token_requests.clear()
+        await client._auth.handle_auth_failure()
+        assert mock.token_requests == requests
+
+
+@pytest.mark.parametrize(
+    ("failure", "logged"),
+    [
+        # Another -1001, without a word about the Content-Type.
+        ({"error_code": -1001}, "Token refresh failed (error -1001: Mock failure)"),
+        ({"status": 401}, "HTTP 401 during token refresh"),
+        ({"status": 500}, "Token refresh returned HTTP 500"),
+    ],
+)
+async def test_other_refusals_are_not_repeated_as_json(
+    mock: MockController,
+    make_client: MakeClient,
+    caplog: pytest.LogCaptureFixture,
+    failure: dict[str, Any],
+    logged: str,
+) -> None:
+    caplog.set_level(logging.INFO, "custom_components.omada_open_api")
+    mock.add_failure({"path": "authorize/token", **failure})
+    client = make_client()
+    with (
+        patch.object(client._auth, "_get_fresh_tokens") as login,
+        patch.object(
+            client._auth,
+            "_post_refresh_grant",
+            wraps=client._auth._post_refresh_grant,
+        ) as refresh,
+    ):
+        await client._auth.handle_auth_failure()
+    refresh.assert_awaited_once_with(as_json=False)
+    login.assert_awaited_once_with()
+    assert logged in caplog.text
+
+
+async def test_the_content_type_message_counts_only_with_code_1001(
+    make_client: MakeClient,
+) -> None:
+    """Another code is an error as before, without a JSON try."""
+    client = make_client()
+    answer = (200, {"errorCode": -1600, "msg": FORM_UNSUPPORTED_MSG})
+    with (
+        patch.object(client._auth, "_post_refresh_grant", return_value=answer) as post,
+        pytest.raises(OmadaApiError, match="code: -1600"),
+    ):
+        await client._auth.handle_auth_failure()
+    post.assert_awaited_once_with(as_json=False)
+
+
+@pytest.mark.parametrize("code", [-1001, -1600])
+async def test_a_refused_json_refresh_falls_back_whatever_the_code(
+    mock: MockController, make_client: MakeClient, code: int
+) -> None:
+    """Also once the instance sends JSON first; nothing is sent twice."""
+    mock.refresh_body = "json"
+    client = make_client()
+    await client._auth.handle_auth_failure()
+
+    async def refuse(*, as_json: bool) -> tuple[int, dict[str, Any]]:
+        return 200, {"errorCode": code, "msg": FORM_UNSUPPORTED_MSG}
+
+    with (
+        patch.object(client._auth, "_get_fresh_tokens") as login,
+        patch.object(client._auth, "_post_refresh_grant", side_effect=refuse) as post,
+    ):
+        await client._auth.handle_auth_failure()
+    post.assert_awaited_once_with(as_json=True)
+    login.assert_awaited_once_with()
