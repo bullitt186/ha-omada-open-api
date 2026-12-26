@@ -10,7 +10,6 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
-
 import segno
 
 from .const import CONF_ENABLE_SSID_PASSWORD_SENSORS, DOMAIN
@@ -22,9 +21,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .types import OmadaConfigEntry
-
     from .coordinator import OmadaSiteCoordinator
+    from .types import OmadaConfigEntry
 
 
 def wifi_qr_payload(ssid: Mapping[str, Any]) -> str | None:
