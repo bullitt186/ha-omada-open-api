@@ -17,7 +17,7 @@ mutmut==3.10.0
 # Code quality tools (Home Assistant standards)
 ruff==0.17.8
 pylint==4.2.0
-mypy==2.4.1
+mypy==2.5.0
 pre-commit>=4.7.0
 
 # Type stubs
