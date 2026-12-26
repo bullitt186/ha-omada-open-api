@@ -300,8 +300,8 @@ attach to or alter the user's session unless they explicitly ask.
 
 Treat browser verification as a separate layer from unit tests and `make
 check`. Do not put credentials, tokens, cookies, CSRF values, or screenshots
-containing them in source, logs, or commits. Follow the Fusion session and
-post-login runtime-check constraints above when browser testing a Fusion
+containing them in source, logs, or commits. Follow the Fusion session
+guidance above when browser testing a Fusion
 gateway.
 
 ### Coding and Home Assistant rules
@@ -351,10 +351,10 @@ Preserve existing authentication behavior, including token refresh and Fusion's
 unsafe IP cookie jar, CSRF header, JSON-without-content-type handling, and
 single-site fallback.
 
-Fusion web logins invalidate existing sessions. Reuse one session during a
-browser/API test sequence. After direct Fusion testing, restart local Home
-Assistant before validating its entities, and do not perform another Fusion
-login during that final runtime check.
+A Fusion web login does not end other sessions (measured on a Fusion 2.5G,
+controller 6.3.14.1, with two parallel sessions of one user). A request with an
+ended session gets HTTP 200 with `errorCode` `-1200`. Reuse one session during a
+browser/API test sequence instead of logging in for every request.
 
 Never write credentials, tokens, cookies, CSRF values, or development secrets
 to source files, test fixtures, logs, shell/browser output, commits, or pull
