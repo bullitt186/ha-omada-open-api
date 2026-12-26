@@ -264,10 +264,11 @@ def test_qr_image_payload_rejects_enterprise_networks() -> None:
         == "WIFI:T:WPA;S:Home;P:guestpass;;"
     )
     assert (
-        wifi_qr_payload({"ssid": "Enterprise", "security": 2, "password": None})
-        is None
+        wifi_qr_payload({"ssid": "Enterprise", "security": 2, "password": None}) is None
     )
-    assert wifi_qr_payload({"ssid": "Broken PSK", "security": 3, "password": None}) is None
+    assert (
+        wifi_qr_payload({"ssid": "Broken PSK", "security": 3, "password": None}) is None
+    )
 
 
 async def test_qr_image_is_private_png_entity(hass: HomeAssistant) -> None:
