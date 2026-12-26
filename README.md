@@ -230,7 +230,8 @@ combination.
 | Switch | `switch.home_led` | Site-wide device LED control |
 | Button | `button.home_wlan_optimization` | Start WLAN/RF optimization |
 | Binary Sensor | `binary_sensor.home_wlan_optimization_running` | WLAN optimization running state |
-| Sensor | `sensor.home_guest_wifi_wi_fi_password` | Opt-in, one per SSID (see Site Entity Settings): time the SSID name or pre-shared key last changed; attributes `ssid`, `password`, `wifi_qr`, `security`, `guest`, `hidden`, `wlan_name` |
+| Sensor | `sensor.home_guest_wifi_wi_fi_password` | Opt-in change timestamp per SSID; contains only non-secret SSID metadata |
+| Image | `image.home_guest_wifi_wi_fi_qr` | Renders the Wi-Fi QR on demand; the key and QR payload never appear in entity states or attributes |
 
 ### Per Gateway WAN Port
 
@@ -588,7 +589,7 @@ from being created.
 | Parameter | Default | Description |
 |---|---|---|
 | **Threat heatmap sensors** | Enabled | Enables/disables the four threat heatmap sensors (hourly/daily/weekly/monthly) per site. Disable if your controller doesn't support the Omada Threat Management endpoint. |
-| **SSID password sensors** | Disabled | Creates one diagnostic sensor per SSID on the site device. Its state is the time the SSID name or pre-shared key last changed (kept across restarts), so an automation can notify on a change. Attributes: `ssid`, `password`, `wifi_qr` (a `WIFI:T:WPA;S:…;P:…;;` payload for a QR-code card), `security`, `guest`, `hidden`, `wlan_name`. The key is read from the SSID detail endpoint every 5 minutes, one request per SSID. The key and the QR payload are held in memory only: they are not written to the recorder, to the restore state (`.storage/core.restore_state`) or into backups; to tell a restart from a change, only the change time and a salted hash of name and key are stored. They are in the state machine, though, so every Home Assistant user who can see the entity can read the key. Open networks have no `password`. |
+| **SSID password sensors** | Disabled | Creates a timestamp sensor and separate image entity per SSID. The timestamp changes when the SSID name or pre-shared key changes. The key and QR payload are never in entity state attributes, so automation traces cannot persist them; the image entity renders the QR only on request. A private store keeps only the change time and a salted fingerprint. The key is read from the SSID detail endpoint every 5 minutes (one request per SSID). Any Home Assistant user who can view the QR image can use it to join the network. QR images are offered only for open and WPA-Personal networks; WPA-Enterprise and unsupported modes return no image. |
 
 ### Gateway Entity Settings
 

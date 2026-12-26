@@ -34,6 +34,7 @@ from custom_components.omada_open_api.const import (
     DOMAIN,
 )
 from custom_components.omada_open_api.coordinator import OmadaSiteCoordinator
+from custom_components.omada_open_api.image import OmadaSsidQrImage, wifi_qr_payload
 from custom_components.omada_open_api.ssid_password import (
     FINGERPRINT_ROUNDS,
     OmadaSsidPasswordSensor,
@@ -249,6 +250,36 @@ async def test_failure_is_logged_once_and_recovery_reported(
 # --- QR payload ------------------------------------------------------------
 
 
+def test_qr_image_payload_rejects_enterprise_networks() -> None:
+    """Only open and personal PSK networks have supported Wi-Fi QR payloads."""
+    assert wifi_qr_payload({"ssid": "Open", "security": 0, "password": None}) == (
+        "WIFI:T:nopass;S:Open;;"
+    )
+    assert wifi_qr_payload(
+        {"ssid": "Home", "security": 3, "password": "guestpass"}
+    ) == "WIFI:T:WPA;S:Home;P:guestpass;;"
+    assert wifi_qr_payload(
+        {"ssid": "Enterprise", "security": 2, "password": None}
+    ) is None
+    assert wifi_qr_payload(
+        {"ssid": "Broken PSK", "security": 3, "password": None}
+    ) is None
+
+
+async def test_qr_image_is_private_png_entity(hass: HomeAssistant) -> None:
+    """The QR is image content, not secret-bearing entity state."""
+    coordinator = _site_coordinator(hass, {"ssid_guest": _entry({})})
+    image = OmadaSsidQrImage(coordinator, "ssid_guest")
+
+    assert image.available is True
+    assert image.unique_id.endswith("_wifi_qr")
+    assert image.content_type == "image/png"
+    png = image.image()
+    assert isinstance(png, bytes)
+    assert png.startswith(bytes.fromhex("89504e470d0a1a0a"))
+    assert "guestpass" not in str(image.state_attributes)
+
+
 def test_wifi_qr_formats() -> None:
     """Special characters are escaped; open and hidden networks are marked."""
     assert wifi_qr("Home", "pass") == "WIFI:T:WPA;S:Home;P:pass;;"
@@ -448,17 +479,17 @@ async def test_sensor_metadata_and_attributes(hass: HomeAssistant) -> None:
     assert sensor.translation_placeholders == {"ssid_name": "Home-Guest"}
     assert sensor.device_class is SensorDeviceClass.TIMESTAMP
     assert sensor.entity_category is EntityCategory.DIAGNOSTIC
-    assert {"password", "wifi_qr"} <= sensor._unrecorded_attributes
     assert sensor.available is True
     assert sensor.extra_state_attributes == {
         "ssid": "Home-Guest",
-        "password": "guestpass",
-        "wifi_qr": "WIFI:T:WPA;S:Home-Guest;P:guestpass;;",
         "security": 3,
         "guest": True,
         "hidden": False,
         "wlan_name": "Default",
     }
+    assert "guestpass" not in str(sensor.extra_state_attributes)
+    assert "password" not in sensor.extra_state_attributes
+    assert "wifi_qr" not in sensor.extra_state_attributes
 
 
 def test_sensor_is_not_a_restore_entity() -> None:

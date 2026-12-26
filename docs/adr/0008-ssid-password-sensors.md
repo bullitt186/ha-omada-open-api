@@ -1,4 +1,4 @@
-# ADR-0007: Opt-in SSID password sensors
+# ADR-0008: Opt-in SSID password sensors
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
@@ -25,7 +25,7 @@ recorder writes attributes to its database unless the entity excludes them.
 
 ## Decision
 
-We will add one diagnostic sensor per SSID on the site device, created only
+We will add one diagnostic timestamp sensor and one image entity per SSID on the site device, created only
 when the new option `enable_ssid_password_sensors` (Site Entity Settings) is
 on; it is off by default.
 
@@ -34,8 +34,9 @@ on; it is off by default.
   the last key when a read fails. With the option off it sends no request.
 - The sensor state is a timestamp: when the SSID name or key last changed.
   The key itself is never in the state and never logged.
-- The key and a Wi-Fi QR payload are attributes listed in
-  `_unrecorded_attributes`, so the recorder does not store them.
+- The key and Wi-Fi QR payload are not entity attributes. The image entity
+  renders a supported QR only when a user requests it, so automation traces
+  cannot capture the key from the triggering timestamp sensor.
 - **Rule: the key and anything that contains it stay in memory only.** They
   must not reach a file in `.storage` or a backup. The sensor is therefore not
   a restore entity: Home Assistant persists the whole state of a restore
@@ -50,10 +51,10 @@ on; it is off by default.
 
 ## Consequences
 
-- Users who opt in can build QR cards and change notifications from the
-  sensor; users who do not are unaffected (no entity, no extra request).
-- Anyone with access to the Home Assistant instance and the entity can read
-  the key. The README says so next to the option.
+- Users who opt in get a change timestamp and on-demand QR image; users who do
+  not are unaffected (no entities, no extra request).
+- Anyone with access to the Home Assistant instance who can view the QR image
+  can use it to join that network. The README says so next to the option.
 - A key change made on the controller shows up within about 5 minutes plus
   one device scan interval.
 - After a restart the sensor shows its stored change time as soon as the first
@@ -67,8 +68,8 @@ on; it is off by default.
 
 - **Key as the sensor state:** rejected; the state is recorded in history and
   the logbook, which would store the secret.
-- **A text or button entity that reveals the key on demand:** adds a write
-  path and a new platform for read-only data.
+- **A text or button entity that reveals the key on demand:** exposes the key
+  in entity state or service responses, which automations can persist in traces.
 - **Read the key on every device poll:** one extra request per SSID each
   minute for data that rarely changes.
 - **Restore the sensor (`RestoreSensor`) and keep only a fingerprint in the

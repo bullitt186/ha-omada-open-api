@@ -104,6 +104,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # pylint: disable=in
 # Platforms to set up
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
+    Platform.IMAGE,
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,

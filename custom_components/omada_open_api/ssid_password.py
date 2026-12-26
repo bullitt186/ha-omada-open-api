@@ -1,16 +1,13 @@
-"""SSID password sensors (opt-in).
+"""SSID password sensors and QR images (opt-in).
 
-One sensor per SSID on the site device. Its state is the time the SSID name or
-pre-shared key last changed, so an automation can trigger on a change. The key
-and a standard Wi-Fi QR payload are attributes that the recorder never stores.
-The site coordinator reads the keys from the SSID detail endpoint (the SSID list
-endpoint omits them); see ``OmadaSiteCoordinator._maybe_refresh_ssid_passwords``.
+A timestamp sensor per SSID lets automations detect a name or key change. A
+separate image entity renders the Wi-Fi QR code on demand. The key and QR
+payload never appear in entity states or attributes, so state-triggered traces
+cannot persist them. The site coordinator reads keys from the SSID detail
+endpoint; see OmadaSiteCoordinator._maybe_refresh_ssid_passwords.
 
-The key is held in memory only (ADR-0007): the sensor does not restore its
-state, so neither the key nor the QR payload is written to
-``.storage/core.restore_state`` or into a backup. To tell a restart from a
-change, a private store keeps per sensor only the change time and a salted
-PBKDF2 fingerprint of name and key.
+The key is held in memory only (ADR-0008). A private store keeps per sensor only
+the change time and a salted PBKDF2 fingerprint of name and key.
 """
 
 from __future__ import annotations
@@ -188,16 +185,16 @@ def _make_listener(
 
 
 class OmadaSsidPasswordSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
-    """Time the SSID name or key last changed; key and QR as attributes.
+    """Time the SSID name or key last changed; no secret state attributes.
 
     Not a restore entity on purpose: Home Assistant would persist the whole
-    state, attributes included, so the key would end up on disk.
+    state, attributes included. The key is served only by the separate image
+    entity, not through a state attribute that automation traces could save.
     """
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_translation_key = "ssid_password"
-    _unrecorded_attributes = frozenset({"password", "wifi_qr"})
 
     def __init__(
         self,
@@ -304,18 +301,12 @@ class OmadaSsidPasswordSensor(OmadaEntity[OmadaSiteCoordinator], SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return the SSID name, key and QR payload."""
+        """Return metadata that contains no password or QR payload."""
         ssid = self._ssid
         if not ssid:
             return None
         return {
             "ssid": ssid.get("ssid"),
-            "password": ssid.get("password"),
-            "wifi_qr": wifi_qr(
-                ssid.get("ssid") or "",
-                ssid.get("password"),
-                bool(ssid.get("hidden")),
-            ),
             "security": ssid.get("security"),
             "guest": ssid.get("guest"),
             "hidden": ssid.get("hidden"),

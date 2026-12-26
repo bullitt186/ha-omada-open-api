@@ -1,4 +1,5 @@
 # Development dependencies
+segno==1.6.6
 pytest>=8.0.0
 pytest-asyncio>=1.4.0
 # Pins homeassistant exactly and installs it; a separate homeassistant pin

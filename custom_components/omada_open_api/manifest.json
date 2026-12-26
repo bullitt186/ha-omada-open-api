@@ -10,6 +10,6 @@
     "iot_class": "cloud_polling",
     "issue_tracker": "https://github.com/bullitt186/ha-omada-open-api/issues",
     "quality_scale": "platinum",
-    "requirements": [],
+    "requirements": ["segno==1.6.6"],
     "version": "1.12.1"
 }

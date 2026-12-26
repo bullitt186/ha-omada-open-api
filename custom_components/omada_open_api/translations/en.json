@@ -274,11 +274,11 @@
                 "description": "Enable or disable site-level entity categories.\n\nThreat heatmap sensors require the Omada threat-management API and may be unavailable on some controllers/firmware.\n\nAll settings default to enabled, except the SSID password sensors.",
                 "data": {
                     "enable_threat_heatmap_sensors": "Threat heatmap sensors (daily/weekly/monthly)",
-                    "enable_ssid_password_sensors": "SSID password sensors (name, pre-shared key and Wi-Fi QR per SSID)"
+                    "enable_ssid_password_sensors": "SSID change sensors and Wi-Fi QR images"
                 },
                 "data_description": {
                     "enable_threat_heatmap_sensors": "Create daily, weekly and monthly threat count sensors per site (polls the threat log)",
-                    "enable_ssid_password_sensors": "Off by default. Reads each SSID's pre-shared key every 5 minutes (one request per SSID). The sensor state is the time the SSID name or key last changed; the key and a Wi-Fi QR payload are attributes and are not written to the recorder. Every user who can see the entity can read the key."
+                    "enable_ssid_password_sensors": "Off by default. Reads each SSID pre-shared key every 5 minutes, one request per SSID. The timestamp sensor detects name or key changes. A separate image entity renders its QR on request. Passwords and QR payloads never enter entity state attributes, recorder history or automation traces. Every Home Assistant user who can view the image can use it to join the network. QR images are available only for open and WPA-Personal networks."
                 }
             },
             "gateway_entity_settings": {
@@ -603,12 +603,6 @@
                     "ssid": {
                         "name": "SSID"
                     },
-                    "password": {
-                        "name": "Password"
-                    },
-                    "wifi_qr": {
-                        "name": "Wi-Fi QR"
-                    },
                     "security": {
                         "name": "Security"
                     },
@@ -760,6 +754,11 @@
         "update": {
             "firmware": {
                 "name": "Firmware"
+            }
+        },
+        "image": {
+            "ssid_wifi_qr": {
+                "name": "{ssid_name} Wi-Fi QR"
             }
         }
     },
