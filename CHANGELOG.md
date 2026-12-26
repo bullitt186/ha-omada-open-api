@@ -34,6 +34,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   [CONTRIBUTING.md](CONTRIBUTING.md#trying-a-change-without-a-controller)). The
   integration itself does not change.
 
+### Changed
+
+- The setup and options forms are built with probatio, Home Assistant's own
+  schema library; nothing changes for users.
+
 ### Fixed
 
 - Controllers that accept only JSON for the token refresh (seen on 6.4.0.53 RC)
