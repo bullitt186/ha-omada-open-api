@@ -296,6 +296,39 @@ async def test_sensor_device_traffic_listener_lifecycle(hass: HomeAssistant) -> 
     )
 
 
+async def test_poe_budget_sensors_only_for_switches_with_budget(
+    hass: HomeAssistant,
+) -> None:
+    """A switch without a PoE budget gets no PoE budget sensors (#274).
+
+    The controller lists switches without PoE with a budget of 0 W; the README
+    promises these sensors for PoE-capable switches only.
+    """
+    coordinator = _site_coordinator(hass)
+    coordinator.data["poe_budget"] = {
+        MAC_A: {"total_power": 160, "total_power_used": 15, "total_percent_used": 9.4},
+        MAC_B: {"total_power": 0, "total_power_used": 0, "total_percent_used": 0},
+    }
+    entry, _ = _entry(coordinator)
+    added: list[Any] = []
+
+    def budget_switches() -> list[str]:
+        return [
+            entity.unique_id.removesuffix("_poe_power_budget")
+            for entity in added
+            if entity.unique_id.endswith("_poe_power_budget")
+        ]
+
+    await sensor.async_setup_entry(hass, entry, added.extend)
+    assert budget_switches() == [MAC_A]
+
+    # A budget reported later still creates the sensors, once.
+    coordinator.data["poe_budget"][MAC_B]["total_power"] = 62
+    coordinator.async_update_listeners()
+    coordinator.async_update_listeners()
+    assert budget_switches() == [MAC_A, MAC_B]
+
+
 def _add_wan_port(coordinator: OmadaSiteCoordinator) -> Callable[[str], None]:
     def add(mac: str) -> None:
         coordinator.data.setdefault("wan_status", {})[mac] = [
