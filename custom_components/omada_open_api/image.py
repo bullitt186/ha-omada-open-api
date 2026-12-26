@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
@@ -10,16 +9,19 @@ import segno
 from homeassistant.components.image import ImageEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_ENABLE_SSID_PASSWORD_SENSORS, DOMAIN
-from .coordinator import OmadaSiteCoordinator
 from .ssid_password import wifi_qr
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.device_registry import DeviceInfo
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .coordinator import OmadaSiteCoordinator
 
     from .types import OmadaConfigEntry
 
@@ -32,9 +34,11 @@ def wifi_qr_payload(ssid: Mapping[str, Any]) -> str | None:
 
     hidden = bool(ssid.get("hidden"))
     security = ssid.get("security")
+    if isinstance(security, bool) or not isinstance(security, (int, str)):
+        return None
     try:
         security = int(security)
-    except (TypeError, ValueError):
+    except ValueError:
         return None
 
     if security == 0:
