@@ -263,9 +263,10 @@ def test_qr_image_payload_rejects_enterprise_networks() -> None:
         wifi_qr_payload({"ssid": "Home", "security": 3, "password": "guestpass"})
         == "WIFI:T:WPA;S:Home;P:guestpass;;"
     )
-    assert wifi_qr_payload(
-        {"ssid": "Enterprise", "security": 2, "password": None}
-    ) is None
+    assert (
+        wifi_qr_payload({"ssid": "Enterprise", "security": 2, "password": None})
+        is None
+    )
     assert wifi_qr_payload({"ssid": "Broken PSK", "security": 3, "password": None}) is None
 
 
