@@ -277,6 +277,9 @@
             "threat_heatmap_monthly": {
                 "default": "mdi:map-marker-radius"
             },
+            "ssid_password": {
+                "default": "mdi:wifi-lock"
+            },
             "radio_channel_2g": {
                 "default": "mdi:wifi-marker"
             },

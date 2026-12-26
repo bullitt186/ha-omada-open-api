@@ -46,6 +46,7 @@ STEP_DEFAULTS: dict[str, dict[str, Any]] = {
     },
     "site_entity_settings": {
         "enable_threat_heatmap_sensors": True,
+        "enable_ssid_password_sensors": False,
     },
     "gateway_entity_settings": {
         "enable_vpn_sensors": True,
@@ -80,7 +81,10 @@ STEP_CHANGED: dict[str, dict[str, Any]] = {
     "client_entity_settings": dict.fromkeys(
         STEP_DEFAULTS["client_entity_settings"], False
     ),
-    "site_entity_settings": {"enable_threat_heatmap_sensors": False},
+    "site_entity_settings": {
+        "enable_threat_heatmap_sensors": False,
+        "enable_ssid_password_sensors": True,
+    },
     "gateway_entity_settings": {
         "enable_vpn_sensors": False,
         "enable_wan_speed_test": False,

@@ -230,6 +230,8 @@ combination.
 | Switch | `switch.home_led` | Site-wide device LED control |
 | Button | `button.home_wlan_optimization` | Start WLAN/RF optimization |
 | Binary Sensor | `binary_sensor.home_wlan_optimization_running` | WLAN optimization running state |
+| Sensor | `sensor.home_guest_wifi_wi_fi_password` | Opt-in change timestamp per SSID; contains only non-secret SSID metadata |
+| Image | `image.home_guest_wifi_wi_fi_qr` | Renders the Wi-Fi QR on demand; the key and QR payload never appear in entity states or attributes |
 
 ### Per Gateway WAN Port
 
@@ -388,6 +390,29 @@ automation:
           title: "Performance Alert"
           message: "Main switch CPU above 80% for 5 minutes"
 ```
+
+### Notify When a Wi-Fi Password Changes
+
+Needs **SSID password sensors** (Options → Site Entity Settings).
+
+```yaml
+automation:
+  - alias: "Guest Wi-Fi password changed"
+    trigger:
+      - platform: state
+        entity_id: sensor.home_guest_wifi_wi_fi_password
+        not_from: [unavailable, unknown]
+    action:
+      - action: notify.mobile_app_phone
+        data:
+          title: "Guest Wi-Fi password changed"
+          message: >-
+            {{ state_attr(trigger.entity_id, 'ssid') }} got a new password at
+            {{ as_local(as_datetime(trigger.to_state.state)).strftime('%H:%M') }}.
+```
+
+The message leaves the password out on purpose: a push notification passes
+through an outside service.
 
 ### Disable PoE at Night
 
@@ -565,6 +590,7 @@ from being created.
 | Parameter | Default | Description |
 |---|---|---|
 | **Threat heatmap sensors** | Enabled | Enables/disables the four threat heatmap sensors (hourly/daily/weekly/monthly) per site. Disable if your controller doesn't support the Omada Threat Management endpoint. |
+| **SSID password sensors** | Disabled | Creates a timestamp sensor and separate image entity per SSID. The timestamp changes when the SSID name or pre-shared key changes. The key and QR payload are never in entity state attributes, so automation traces cannot persist them; the image entity renders the QR only on request. A private store keeps only the change time and a salted fingerprint. The key is read from the SSID detail endpoint every 5 minutes (one request per SSID). Any Home Assistant user who can view the QR image can use it to join the network. QR images are offered only for open and WPA-Personal networks; WPA-Enterprise and unsupported modes return no image. |
 
 ### Gateway Entity Settings
 

@@ -38,6 +38,7 @@ CONF_ENABLE_DEVICE_BANDWIDTH_SENSORS = "enable_device_bandwidth_sensors"
 CONF_ENABLE_DEVICE_CLIENT_COUNT_SENSORS = "enable_device_client_count_sensors"
 CONF_ENABLE_DEVICE_DIAGNOSTIC_SENSORS = "enable_device_diagnostic_sensors"
 CONF_ENABLE_DEVICE_RADIO_UTILIZATION_SENSORS = "enable_device_radio_utilization_sensors"
+CONF_ENABLE_SSID_PASSWORD_SENSORS = "enable_ssid_password_sensors"
 CONF_ENABLE_CLIENT_BANDWIDTH_SENSORS = "enable_client_bandwidth_sensors"
 CONF_ENABLE_CLIENT_SIGNAL_SENSORS = "enable_client_signal_sensors"
 CONF_ENABLE_CLIENT_BLOCK_SWITCH = "enable_client_block_switch"
@@ -133,6 +134,7 @@ CONF_ACL_SCAN_INTERVAL = "acl_scan_interval"
 DEFAULT_ACL_SCAN_INTERVAL = 60
 DEFAULT_FIRMWARE_CHECK_INTERVAL = 1800  # 30 minutes
 DEFAULT_RADIO_UTIL_INTERVAL = 300  # 5 minutes
+DEFAULT_SSID_PASSWORD_INTERVAL = 300  # 5 minutes
 # Polls an unchanged AP traffic counter may hold the last rate before idle.
 AP_ACTIVITY_HOLD_POLLS = 3
 # Lower bound for that hold window; some controllers update every ~150 s.
