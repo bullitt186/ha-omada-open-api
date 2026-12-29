@@ -29,6 +29,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   ([#145](https://github.com/bullitt186/ha-omada-open-api/issues/145); thanks
   @Ayuus in [#188](https://github.com/bullitt186/ha-omada-open-api/pull/188) and
   @Bjoern3003 in [#226](https://github.com/bullitt186/ha-omada-open-api/pull/226)).
+- Groundwork for optional SSID change sensors (Options → Site Entity Settings,
+  off by default): the site coordinator reads each SSID's pre-shared key every 5
+  minutes and keeps it in memory only; a failed read keeps the last key
+  ([#250](https://github.com/bullitt186/ha-omada-open-api/issues/250)).
 - For contributors: a mock controller and a command that starts a throwaway Home
   Assistant against it, to try a change without an Omada controller (see
   [CONTRIBUTING.md](CONTRIBUTING.md#trying-a-change-without-a-controller)). The

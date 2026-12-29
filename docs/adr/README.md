@@ -18,3 +18,4 @@ numbered in order, written from `template.md`. When to write one: `AGENTS.md`.
 | [0005](0005-gateway-acl-switches-through-the-open-api.md) | Gateway ACL switches through the Open API | Accepted |
 | [0006](0006-home-assistant-minimum-version-follows-the-tested-release.md) | Home Assistant minimum version follows the tested release | Accepted |
 | [0007](0007-direction-a-reliable-core.md) | Direction: a reliable core before more breadth | Accepted |
+| [0008](0008-ssid-password-sensors.md) | Opt-in SSID password sensors and QR images | Accepted |

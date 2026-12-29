@@ -271,12 +271,14 @@
             },
             "site_entity_settings": {
                 "title": "Site Entity Settings",
-                "description": "Enable or disable site-level entity categories.\n\nThreat heatmap sensors require the Omada threat-management API and may be unavailable on some controllers/firmware.\n\nAll settings default to enabled.",
+                "description": "Enable or disable site-level entity categories.\n\nThreat heatmap sensors require the Omada threat-management API and may be unavailable on some controllers/firmware.\n\nAll settings default to enabled, except the SSID password sensors.",
                 "data": {
-                    "enable_threat_heatmap_sensors": "Threat heatmap sensors (daily/weekly/monthly)"
+                    "enable_threat_heatmap_sensors": "Threat heatmap sensors (daily/weekly/monthly)",
+                    "enable_ssid_password_sensors": "SSID passwords (read the pre-shared keys)"
                 },
                 "data_description": {
-                    "enable_threat_heatmap_sensors": "Create daily, weekly and monthly threat count sensors per site (polls the threat log)"
+                    "enable_threat_heatmap_sensors": "Create daily, weekly and monthly threat count sensors per site (polls the threat log)",
+                    "enable_ssid_password_sensors": "Off by default. Reads each SSID pre-shared key every 5 minutes, one request per SSID, and keeps it in memory only. The entities that use it follow in later releases."
                 }
             },
             "gateway_entity_settings": {
