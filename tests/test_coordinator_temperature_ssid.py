@@ -141,5 +141,5 @@ async def test_fetch_site_ssids_api_error(hass: HomeAssistant) -> None:
 
     ssids = await coordinator._fetch_site_ssids()
 
-    # Should return empty list on error
-    assert ssids == []
+    # A failed request returns None, so it can be told apart from "no SSIDs"
+    assert ssids is None

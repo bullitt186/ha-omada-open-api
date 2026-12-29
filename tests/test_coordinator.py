@@ -529,6 +529,25 @@ async def test_site_coordinator_ssid_override_error_graceful(
     assert coordinator.data["ap_ssid_overrides"] == {}
 
 
+async def test_site_coordinator_failed_ssid_list_returns_empty_list(
+    hass: HomeAssistant, mock_api_client: MagicMock
+) -> None:
+    """Keep coordinator SSIDs iterable when the list request fails."""
+    mock_api_client.get_site_ssids_comprehensive = AsyncMock(
+        side_effect=OmadaApiError("timeout")
+    )
+    coordinator = OmadaSiteCoordinator(
+        hass=hass,
+        api_client=mock_api_client,
+        site_id=TEST_SITE_ID,
+        site_name=TEST_SITE_NAME,
+    )
+
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success is True
+    assert coordinator.data["ssids"] == []
+
+
 async def test_site_coordinator_inactive_client_filtered(
     hass: HomeAssistant, mock_api_client: MagicMock
 ) -> None:
