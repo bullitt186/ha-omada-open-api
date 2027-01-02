@@ -190,3 +190,38 @@ async def test_get_clients_v1_has_no_blocked_list() -> None:
     assert result["data"] == []
     assert result["totalRows"] == 0
     client._authenticated_request.assert_not_awaited()
+
+
+async def test_get_all_clients_reads_online_and_blocked_on_general_error() -> None:
+    """A controller that rejects the full list is read as online plus blocked (#305).
+
+    Controller 6.4.0.57 answers scope 0 with error -1, while scope 1 succeeds.
+    """
+    client = _api_client([])
+    online = [{"mac": "AA-BB-CC-DD-EE-01"}]
+    blocked = [{"mac": "AA-BB-CC-DD-EE-02"}]
+    rows = {1: online, 3: blocked}
+
+    async def get_clients(
+        site_id: str, *, page: int, page_size: int, scope: int
+    ) -> dict[str, object]:
+        if scope == 0:
+            raise OmadaApiError("API error -1: General error.", error_code=-1)
+        return {"data": rows[scope], "totalRows": 1}
+
+    client.get_clients = get_clients
+
+    assert await client.get_all_clients("site-id") == online + blocked
+
+
+@pytest.mark.parametrize(("scope", "error_code"), [(0, -1005), (1, -1), (2, -1)])
+async def test_get_all_clients_raises_other_errors(scope: int, error_code: int) -> None:
+    """Only error -1 on the full list is read another way."""
+    client = _api_client([])
+    client.get_clients = AsyncMock(
+        side_effect=OmadaApiError("failed", error_code=error_code)
+    )
+
+    with pytest.raises(OmadaApiError):
+        await client.get_all_clients("site-id", scope=scope)
+    client.get_clients.assert_awaited_once()
