@@ -443,7 +443,22 @@ class OmadaApiClient:
                 site_id, page=page, page_size=page_size, scope=scope
             )
 
-        return await self._collect_pages(fetch_page, page_size)
+        try:
+            return await self._collect_pages(fetch_page, page_size)
+        except OmadaApiError as err:
+            # Controller 6.4.0.57 rejects the full list with -1 "General error"
+            # but serves the filtered lists (#305). Offline clients are left out.
+            if scope != 0 or err.error_code != -1:
+                raise
+            _LOGGER.warning(
+                "Controller cannot list all clients of site %s (%s); "
+                "reading online and blocked clients instead",
+                site_id,
+                err,
+            )
+        return await self.get_all_clients(
+            site_id, scope=1, page_size=page_size
+        ) + await self.get_all_clients(site_id, scope=3, page_size=page_size)
 
     async def get_known_clients(
         self, site_id: str, page_size: int = 1000

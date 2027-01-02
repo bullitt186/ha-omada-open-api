@@ -36,6 +36,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- The integration loads again on controllers that answer the full client list
+  with "API error -1: General error" (seen on an OC300 with controller
+  6.4.0.57): it reads the online and the blocked clients instead. A tracked
+  client that is offline stays unavailable until it connects, and the client
+  selection does not offer offline clients there
+  ([#305](https://github.com/bullitt186/ha-omada-open-api/issues/305), thanks to
+  @WeirdSience).
 - A Fusion gateway that ends the web session, for example after a restart of the
   gateway, no longer leaves the integration failing until it is reloaded: the
   integration logs in again and repeats the request
