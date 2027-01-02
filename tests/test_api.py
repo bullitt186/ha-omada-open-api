@@ -13,6 +13,7 @@ from custom_components.omada_open_api.api import (
     OmadaApiClient,
     OmadaApiError,
 )
+from custom_components.omada_open_api.auth import WebSessionAuth
 from custom_components.omada_open_api.const import (
     CONF_ACCESS_TOKEN,
     CONF_API_URL,
@@ -364,6 +365,44 @@ async def test_authenticated_request_retries_on_token_invalid(
 
         mock_refresh.assert_called_once()
         assert result["errorCode"] == 0
+
+
+async def test_ended_fusion_session_logs_in_again() -> None:
+    """HTTP 200 with errorCode -1200 renews the web session and repeats once.
+
+    The response was recorded from a Fusion 2.5G (firmware 1.0.30, controller
+    6.3.14.1) for a session that had been logged out.
+    """
+
+    def _response(body: dict[str, object]) -> AsyncMock:
+        response = AsyncMock(status=200)
+        response.json.return_value = body
+        return response
+
+    session = MagicMock()
+    session.post.return_value.__aenter__.side_effect = [
+        _response({"errorCode": 0, "result": {"token": "csrf-1"}}),
+        _response({"errorCode": 0, "result": {"token": "csrf-2"}}),
+    ]
+    session.get.return_value.__aenter__.side_effect = [
+        _response(
+            {
+                "errorCode": -1200,
+                "msg": "You have been logged out of the controller.",
+            }
+        ),
+        _response({"errorCode": 0, "result": {"data": []}}),
+    ]
+    url = "https://gateway.example.com"
+    auth = WebSessionAuth(session, AsyncMock(), url, "omada_id", "user", "pw")
+    client = OmadaApiClient.from_auth(session, auth, url, "omada_id")
+
+    result = await client._authenticated_request("get", f"{url}/sites")
+
+    assert result == {"errorCode": 0, "result": {"data": []}}
+    assert [
+        call.kwargs["headers"]["Csrf-Token"] for call in session.get.call_args_list
+    ] == ["csrf-1", "csrf-2"]
 
 
 async def test_authenticated_request_retries_on_http_401(
