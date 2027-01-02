@@ -34,6 +34,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   [CONTRIBUTING.md](CONTRIBUTING.md#trying-a-change-without-a-controller)). The
   integration itself does not change.
 
+### Changed
+
+- The setup and options forms are built with probatio, Home Assistant's own
+  schema library; nothing changes for users.
+
 ### Fixed
 
 - A Fusion gateway that ends the web session, for example after a restart of the
