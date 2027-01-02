@@ -36,6 +36,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Switches without PoE no longer get *PoE power budget*, *used* and *remaining*
+  sensors, which showed 0 W and 100 %. Sensors created by an earlier version
+  stay in Home Assistant as no longer provided; delete them on the switch's
+  device page
+  ([#274](https://github.com/bullitt186/ha-omada-open-api/issues/274), thanks to
+  @TheKatkar for the report).
 - A Fusion gateway that ends the web session, for example after a restart of the
   gateway, no longer leaves the integration failing until it is reloaded: the
   integration logs in again and repeats the request

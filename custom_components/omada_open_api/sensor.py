@@ -1596,9 +1596,12 @@ def _setup_infra_device_sensors(
                 )
             )
 
-            # PoE budget sensors for new switches.
+            # PoE budget sensors for new switches. The controller also lists
+            # switches without PoE, with a budget of 0 W.
             poe_budget = coord.data.get("poe_budget", {})
-            new_budget_switches = set(poe_budget.keys()) - known_poe_budget_switches
+            new_budget_switches = {
+                mac for mac, budget in poe_budget.items() if budget.get("total_power")
+            } - known_poe_budget_switches
             if new_budget_switches:
                 known_poe_budget_switches.update(new_budget_switches)
                 new_entities.extend(
